@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="ja" class="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>化学問題集 進捗管理シート (全270問)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            sheet: {
+              headerDark: '#595959',
+              chapterGray: '#d9d9d9',
+              chapterSubGray: '#efefef',
+              borderLight: '#e2e8f0',
+              doneLight: '#d9ead3',     // 完了（緑）
+              doneBorder: '#93c47d',
+              doneText: '#1e4620',
+              reviewLight: '#f4cccc',   // 要復習（赤）
+              reviewBorder: '#e06666',
+              reviewText: '#660000',
+              almostLight: '#fff2cc',   // △微妙（黄）
+              almostBorder: '#ffd966',
+              almostText: '#7f6000',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 基本フォント・数値等幅設定 */
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      font-variant-numeric: tabular-nums;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    /* 問題セルのアニメーション・操作感 */
+    .problem-cell {
+      transition: background-color 0.12s ease, transform 0.08s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+      touch-action: manipulation;
+    }
+    .problem-cell:active {
+      transform: scale(0.95);
+    }
+
+    /* ステータス別のセル配色（ライトモード：目次写真の配色を忠実に再現） */
+    .status-none {
+      background-color: #ffffff;
+      color: #1e293b;
+    }
+    .dark .status-none {
+      background-color: #1e293b;
+      color: #e2e8f0;
+    }
+
+    .status-done {
+      background-color: #d9ead3;
+      color: #14532d;
+      font-weight: 600;
+    }
+    .dark .status-done {
+      background-color: rgba(34, 197, 94, 0.28);
+      color: #86efac;
+      font-weight: 600;
+    }
+
+    .status-review {
+      background-color: #f4cccc;
+      color: #7f1d1d;
+      font-weight: 600;
+    }
+    .dark .status-review {
+      background-color: rgba(244, 63, 94, 0.30);
+      color: #fda4af;
+      font-weight: 600;
+    }
+
+    .status-almost {
+      background-color: #fff2cc;
+      color: #78350f;
+      font-weight: 600;
+    }
+    .dark .status-almost {
+      background-color: rgba(234, 179, 8, 0.28);
+      color: #fde047;
+      font-weight: 600;
+    }
+
+    /* フィルタリング時の非対象セルの減光 */
+    .cell-dimmed {
+      opacity: 0.22;
+      filter: grayscale(60%);
+    }
+
+    /* 問題番号ジャンプ時のハイライト演出 */
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.8), inset 0 0 0 2px #4f46e5; }
+      70% { box-shadow: 0 0 0 10px rgba(79, 70, 229, 0), inset 0 0 0 2px #4f46e5; }
+      100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0), inset 0 0 0 0px transparent; }
+    }
+    .cell-jump-highlight {
+      z-index: 10;
+      animation: pulseRing 1.6s ease-out 2;
+    }
+
+    /* スクロールバーのカスタマイズ */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.7);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 overflow-x-hidden">
+
+  <!-- ==================== トップナビゲーションバー ==================== -->
+  <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- タイトル＆ロゴ -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-neutral-700 dark:bg-slate-700 text-white flex items-center justify-center font-bold text-base shadow-sm shrink-0">
+          化
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+              化学問題集 進捗管理シート
+            </h1>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap">
+              全270問
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">
+            §1 理論化学 (1–144) ・ §2 無機化学 (145–186) ・ §3 有機化学 (187–270)
+          </p>
+        </div>
+      </div>
+
+      <!-- アクションボタン群 -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- 復習ガチャボタン -->
+        <button id="btn-open-gacha" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs sm:text-sm font-medium shadow-sm transition whitespace-nowrap">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+          </svg>
+          <span>復習ガチャ</span>
+        </button>
+
+        <!-- データ管理（保存・読込・リセット） -->
+        <button id="btn-open-data" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-medium transition whitespace-nowrap" title="データのバックアップ・復元・初期化">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          <span class="hidden md:inline">データ管理</span>
+        </button>
+
+        <!-- ダークモード切替 -->
+        <button id="btn-theme-toggle" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" title="ライト/ダークモード切替">
+          <!-- 太陽アイコン -->
+          <svg id="icon-sun" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+          </svg>
+          <!-- 月アイコン -->
+          <svg id="icon-moon" class="w-4 h-4 block dark:hidden text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 初回サンプル案内バナー ==================== -->
+  <div id="sample-banner" class="hidden bg-emerald-50 dark:bg-emerald-950/60 border-b border-emerald-200 dark:border-emerald-800/60 px-4 py-2 text-xs text-emerald-900 dark:text-emerald-200">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+        <span>写真の初期状態（<strong>問1・問3：完了[緑]</strong>、<strong>問2：要復習[赤]</strong>）を反映しています。セルをタップして自由に変更できます。</span>
+      </div>
+      <div class="flex items-center gap-3 ml-auto">
+        <button id="btn-clear-sample" class="underline font-semibold hover:text-emerald-700 dark:hover:text-emerald-300 whitespace-nowrap">
+          すべて未着手(0%)にリセット
+        </button>
+        <button id="btn-dismiss-banner" class="text-emerald-600 dark:text-emerald-400 hover:opacity-80 px-1">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== メインコンテンツ ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-2 sm:px-6 py-4 space-y-4">
+
+    <!-- 1. 上部進捗ダッシュボード（2カラム構成：左＝全体進捗カード、右＝分野別達成率カード） -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <!-- 左カード：全体進捗＆ステータス別内訳 -->
+      <div class="min-w-0 bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Overall Progress</span>
+            <div class="flex items-baseline gap-2.5 mt-0.5">
+              <span id="stat-total-percent" class="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white tracking-tight">0.0%</span>
+              <span class="text-sm text-slate-500 dark:text-slate-400 font-medium">
+                完了 <strong id="stat-total-done" class="text-slate-800 dark:text-slate-200">0</strong> / 270問
+              </span>
+            </div>
+          </div>
+          <span class="text-[11px] px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">
+            全18章
+          </span>
+        </div>
+
+        <!-- 積み上げプログレスバー -->
+        <div class="w-full h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex my-3 p-0.5 gap-0.5">
+          <div id="bar-total-done" class="bg-emerald-500 h-full transition-all duration-300 first:rounded-l-full last:rounded-r-full" style="width: 0%" title="完了(緑)"></div>
+          <div id="bar-total-almost" class="bg-amber-400 h-full transition-all duration-300 first:rounded-l-full last:rounded-r-full" style="width: 0%" title="△微妙(黄)"></div>
+          <div id="bar-total-review" class="bg-rose-500 h-full transition-all duration-300 first:rounded-l-full last:rounded-r-full" style="width: 0%" title="要復習(赤)"></div>
+        </div>
+
+        <!-- 4ステータス内訳ピル -->
+        <div class="grid grid-cols-4 gap-1.5 pt-1">
+          <div class="rounded-lg bg-[#d9ead3]/60 dark:bg-emerald-950/50 border border-[#93c47d]/60 dark:border-emerald-800/60 px-2 py-1.5 text-center">
+            <div class="text-[11px] text-emerald-900 dark:text-emerald-300 font-medium whitespace-nowrap">完了 (緑)</div>
+            <div id="count-done" class="text-sm sm:text-base font-bold text-emerald-950 dark:text-emerald-200">0</div>
+          </div>
+          <div class="rounded-lg bg-[#fff2cc]/70 dark:bg-amber-950/50 border border-[#ffd966]/70 dark:border-amber-800/60 px-2 py-1.5 text-center">
+            <div class="text-[11px] text-amber-900 dark:text-amber-300 font-medium whitespace-nowrap">△微妙 (黄)</div>
+            <div id="count-almost" class="text-sm sm:text-base font-bold text-amber-950 dark:text-amber-200">0</div>
+          </div>
+          <div class="rounded-lg bg-[#f4cccc]/60 dark:bg-rose-950/50 border border-[#e06666]/60 dark:border-rose-800/60 px-2 py-1.5 text-center">
+            <div class="text-[11px] text-rose-900 dark:text-rose-300 font-medium whitespace-nowrap">要復習 (赤)</div>
+            <div id="count-review" class="text-sm sm:text-base font-bold text-rose-950 dark:text-rose-200">0</div>
+          </div>
+          <div class="rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-center">
+            <div class="text-[11px] text-slate-600 dark:text-slate-400 font-medium whitespace-nowrap">未着手</div>
+            <div id="count-none" class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-200">270</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右カード：分野別達成率 (§1 理論化学・§2 無機化学・§3 有機化学) -->
+      <div class="min-w-0 bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">分野別達成率（完了ベース）</span>
+          <span class="text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap">緑＝完了 / 黄＝△ / 赤＝要復習</span>
+        </div>
+
+        <!-- §1 理論化学 -->
+        <div class="space-y-1">
+          <div class="flex justify-between items-baseline text-xs sm:text-sm">
+            <span class="font-bold text-slate-800 dark:text-slate-200">§1 理論化学 <span class="text-xs font-normal text-slate-400">(1〜144)</span></span>
+            <div class="flex items-baseline gap-2">
+              <span id="sec1-count" class="text-xs text-slate-500 dark:text-slate-400">0 / 144問</span>
+              <span id="sec1-percent" class="font-bold text-slate-900 dark:text-white w-12 text-right">0.0%</span>
+            </div>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
+            <div id="bar-sec1-done" class="bg-emerald-500 h-full transition-all duration-300" style="width:0%"></div>
+            <div id="bar-sec1-almost" class="bg-amber-400 h-full transition-all duration-300" style="width:0%"></div>
+            <div id="bar-sec1-review" class="bg-rose-500 h-full transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- §2 無機化学 -->
+        <div class="space-y-1">
+          <div class="flex justify-between items-baseline text-xs sm:text-sm">
+            <span class="font-bold text-slate-800 dark:text-slate-200">§2 無機化学 <span class="text-xs font-normal text-slate-400">(145〜186)</span></span>
+            <div class="flex items-baseline gap-2">
+              <span id="sec2-count" class="text-xs text-slate-500 dark:text-slate-400">0 / 42問</span>
+              <span id="sec2-percent" class="font-bold text-slate-900 dark:text-white w-12 text-right">0.0%</span>
+            </div>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
+            <div id="bar-sec2-done" class="bg-emerald-500 h-full transition-all duration-300" style="width:0%"></div>
+            <div id="bar-sec2-almost" class="bg-amber-400 h-full transition-all duration-300" style="width:0%"></div>
+            <div id="bar-sec2-review" class="bg-rose-500 h-full transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- §3 有機化学 -->
+        <div class="space-y-1">
+          <div class="flex justify-between items-baseline text-xs sm:text-sm">
+            <span class="font-bold text-slate-800 dark:text-slate-200">§3 有機化学 <span class="text-xs font-normal text-slate-400">(187〜270)</span></span>
+            <div class="flex items-baseline gap-2">
+              <span id="sec3-count" class="text-xs text-slate-500 dark:text-slate-400">0 / 84問</span>
+              <span id="sec3-percent" class="font-bold text-slate-900 dark:text-white w-12 text-right">0.0%</span>
+            </div>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
+            <div id="bar-sec3-done" class="bg-emerald-500 h-full transition-all duration-300" style="width:0%"></div>
+            <div id="bar-sec3-almost" class="bg-amber-400 h-full transition-all duration-300" style="width:0%"></div>
+            <div id="bar-sec3-review" class="bg-rose-500 h-full transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 操作ツールバー（ペイントモード切替・ステータス絞り込み・問題番号ジャンプ） -->
+    <section class="sticky top-[53px] sm:top-[57px] z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-xl p-2 sm:p-3 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-2">
+      <!-- 入力・ペイントモード選択 -->
+      <div class="flex items-center flex-wrap gap-1 sm:gap-1.5">
+        <span class="text-[11px] font-semibold text-slate-400 dark:text-slate-500 mr-1 hidden xl:inline">タップ動作:</span>
+        
+        <button data-mode="cycle" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border transition">
+          <span>🔄 順番切替</span>
+        </button>
+        <button data-mode="done" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border transition">
+          <span class="w-3 h-3 rounded-sm bg-[#d9ead3] border border-[#93c47d] inline-block"></span>
+          <span>完了(緑)</span>
+        </button>
+        <button data-mode="review" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border transition">
+          <span class="w-3 h-3 rounded-sm bg-[#f4cccc] border border-[#e06666] inline-block"></span>
+          <span>要復習(赤)</span>
+        </button>
+        <button data-mode="almost" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border transition">
+          <span class="w-3 h-3 rounded-sm bg-[#fff2cc] border border-[#ffd966] inline-block"></span>
+          <span>△微妙(黄)</span>
+        </button>
+        <button data-mode="none" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border transition">
+          <span>⌫ 消去</span>
+        </button>
+        <button data-mode="memo" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border transition">
+          <span>📝 詳細・メモ</span>
+        </button>
+      </div>
+
+      <!-- 絞り込みフィルター ＆ 問題番号ジャンプ -->
+      <div class="flex items-center flex-wrap gap-2">
+        <!-- 絞り込みハイライト -->
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-semibold text-slate-400 dark:text-slate-500 hidden sm:inline">強調:</span>
+          <select id="filter-select" class="text-xs font-medium bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="all">すべて表示 (270問)</option>
+            <option value="review">要復習(赤)のみ強調</option>
+            <option value="weak">要復習(赤)＋△微妙(黄)を強調</option>
+            <option value="none">未着手のみ強調</option>
+            <option value="done">完了(緑)のみ強調</option>
+            <option value="hasMemo">メモ・2周以上を強調</option>
+          </select>
+        </div>
+
+        <!-- 問題番号ジャンプ -->
+        <form id="jump-form" class="flex items-center gap-1">
+          <input
+            type="number"
+            id="jump-input"
+            min="1"
+            max="270"
+            placeholder="問番号(1-270)"
+            class="w-28 text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+          <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition whitespace-nowrap">
+            移動
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 3. 目次スプレッドシート本体（2カラム構成・各章横10列グリッド） -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+      
+      <!-- ========== 左カラム：§1 理論化学 (問1〜144、第1章〜第9章で完結) ========== -->
+      <div class="bg-white dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 shadow-sm overflow-hidden">
+        <!-- §1 セクションヘッダー -->
+        <div class="bg-[#595959] dark:bg-slate-800 text-white px-3 py-1.5 font-bold text-sm flex items-center justify-between">
+          <span>§1 理論化学</span>
+          <span id="header-sec1-summary" class="text-xs font-normal text-slate-200">0 / 144 (0.0%)</span>
+        </div>
+
+        <!-- 第1章〜第9章のコンテナ（※第9章の下には集計行を置かない） -->
+        <div id="left-column-chapters" class="divide-y divide-slate-300 dark:divide-slate-700">
+          <!-- JSでレンダリング -->
+        </div>
+      </div>
+
+      <!-- ========== 右カラム：§2 無機化学 (問145〜186) ＆ §3 有機化学 (問187〜270) ========== -->
+      <div class="space-y-6">
+        <!-- §2 無機化学ブロック -->
+        <div class="bg-white dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div class="bg-[#595959] dark:bg-slate-800 text-white px-3 py-1.5 font-bold text-sm flex items-center justify-between">
+            <span>§2 無機化学</span>
+            <span id="header-sec2-summary" class="text-xs font-normal text-slate-200">0 / 42 (0.0%)</span>
+          </div>
+          <div id="right-column-sec2" class="divide-y divide-slate-300 dark:divide-slate-700">
+            <!-- JSでレンダリング -->
+          </div>
+        </div>
+
+        <!-- §3 有機化学ブロック -->
+        <div class="bg-white dark:bg-slate-900 rounded-lg border border-slate-300 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div class="bg-[#595959] dark:bg-slate-800 text-white px-3 py-1.5 font-bold text-sm flex items-center justify-between">
+            <span>§3 有機化学</span>
+            <span id="header-sec3-summary" class="text-xs font-normal text-slate-200">0 / 84 (0.0%)</span>
+          </div>
+          <div id="right-column-sec3" class="divide-y divide-slate-300 dark:divide-slate-700">
+            <!-- JSでレンダリング -->
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- 使い方のヒントフッター -->
+    <footer class="text-center text-xs text-slate-400 dark:text-slate-500 py-4 space-y-1">
+      <p>💡 <strong>ヒント:</strong> セルを右クリック（タブレット・スマホでは長押し、または「📝 詳細・メモ」モード）すると、問題ごとの<strong>周回数</strong>や<strong>タグ付き復習メモ</strong>を記録できます。</p>
+      <p>すべての進捗データはお使いのブラウザ（LocalStorage）に自動保存されます。</p>
+    </footer>
+  </main>
+
+  <!-- ==================== モーダル 1: 問題詳細・メモ編集 ==================== -->
+  <div id="modal-detail" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <!-- モーダルヘッダー -->
+      <div class="bg-slate-100 dark:bg-slate-800/80 px-5 py-3.5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <span id="detail-section-badge" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 block">§1 理論化学 / 1 物質の構成粒子</span>
+          <h3 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <span>問題番号</span>
+            <span id="detail-prob-num" class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">#1</span>
+          </h3>
+        </div>
+        <!-- 前後の問題へ移動＆閉じる -->
+        <div class="flex items-center gap-1">
+          <button id="btn-prev-prob" class="p-1.5 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-200 hover:bg-slate-50 text-xs font-bold" title="前の問題">←</button>
+          <button id="btn-next-prob" class="p-1.5 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-200 hover:bg-slate-50 text-xs font-bold" title="次の問題">→</button>
+          <button id="btn-close-detail" class="ml-2 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">✕</button>
+        </div>
+      </div>
+
+      <!-- モーダルボディ -->
+      <div class="p-5 space-y-4">
+        <!-- ステータス選択 -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">現在の理解度ステータス</label>
+          <div class="grid grid-cols-4 gap-2">
+            <button data-set-status="none" class="detail-status-btn py-2 px-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition">
+              <span class="w-4 h-4 rounded-full border border-slate-300 bg-white inline-block"></span>
+              <span>未着手</span>
+            </button>
+            <button data-set-status="done" class="detail-status-btn py-2 px-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition">
+              <span class="w-4 h-4 rounded-full bg-[#93c47d] inline-block"></span>
+              <span>完了(緑)</span>
+            </button>
+            <button data-set-status="almost" class="detail-status-btn py-2 px-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition">
+              <span class="w-4 h-4 rounded-full bg-[#ffd966] inline-block"></span>
+              <span>△微妙(黄)</span>
+            </button>
+            <button data-set-status="review" class="detail-status-btn py-2 px-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition">
+              <span class="w-4 h-4 rounded-full bg-[#e06666] inline-block"></span>
+              <span>要復習(赤)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 周回数カウンター ＆ 最終学習日 -->
+        <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/70">
+          <div>
+            <div class="text-xs font-semibold text-slate-700 dark:text-slate-200">演習周回数 (Laps)</div>
+            <div id="detail-last-date" class="text-[11px] text-slate-400 dark:text-slate-500">最終記録: なし</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-lap-minus" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 active:scale-95">-</button>
+            <span id="detail-lap-count" class="w-12 text-center font-bold text-base text-slate-900 dark:text-white">0周</span>
+            <button id="btn-lap-plus" class="w-8 h-8 rounded-lg bg-indigo-600 text-white font-bold hover:bg-indigo-700 active:scale-95">+</button>
+          </div>
+        </div>
+
+        <!-- クイックタグ＆復習メモ -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="detail-memo-input" class="text-xs font-semibold text-slate-500 dark:text-slate-400">復習メモ・注意点</label>
+            <span class="text-[11px] text-slate-400">タップでタグ挿入</span>
+          </div>
+          <!-- クイックタグ -->
+          <div class="flex flex-wrap gap-1 mb-2">
+            <button type="button" class="quick-tag text-[11px] px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">#計算ミス</button>
+            <button type="button" class="quick-tag text-[11px] px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">#知識抜け</button>
+            <button type="button" class="quick-tag text-[11px] px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">#時間不足</button>
+            <button type="button" class="quick-tag text-[11px] px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">#良問</button>
+            <button type="button" class="quick-tag text-[11px] px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">#直前確認</button>
+          </div>
+          <textarea id="detail-memo-input" rows="3" placeholder="例: 有効数字3桁に注意、半反応式の係数ミスなど..." class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+      </div>
+
+      <!-- モーダルフッター -->
+      <div class="bg-slate-50 dark:bg-slate-800/50 px-5 py-3 flex justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
+        <button id="btn-save-detail" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+          保存して閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== モーダル 2: 復習ガチャ (ランダム出題) ==================== -->
+  <div id="modal-gacha" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="bg-indigo-600 px-5 py-4 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">🎲</span>
+          <div>
+            <h3 class="font-bold text-base">復習ガチャ</h3>
+            <p class="text-[11px] text-indigo-100">解く問題に迷ったらランダムでピックアップ！</p>
+          </div>
+        </div>
+        <button id="btn-close-gacha" class="text-indigo-200 hover:text-white p-1">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <!-- 抽出条件 -->
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-500 dark:text-slate-400 mb-1">対象ステータス</label>
+            <select id="gacha-target-status" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-medium">
+              <option value="review_almost">要復習(赤) ＋ △微妙(黄)</option>
+              <option value="review">要復習(赤) のみ</option>
+              <option value="almost">△微妙(黄) のみ</option>
+              <option value="none">未着手 のみ</option>
+              <option value="all">全270問からランダム</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-500 dark:text-slate-400 mb-1">対象分野</label>
+            <select id="gacha-target-sec" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-medium">
+              <option value="all">全分野 (§1〜§3)</option>
+              <option value="sec1">§1 理論化学 (1-144)</option>
+              <option value="sec2">§2 無機化学 (145-186)</option>
+              <option value="sec3">§3 有機化学 (187-270)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <button id="btn-spin-1" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-sm transition">
+            1問引く
+          </button>
+          <button id="btn-spin-5" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold text-xs sm:text-sm shadow-sm transition">
+            5問セットを引く
+          </button>
+        </div>
+
+        <!-- ガチャ結果表示リスト -->
+        <div id="gacha-results" class="space-y-2 max-h-60 overflow-y-auto pt-1">
+          <div class="text-center py-6 text-xs text-slate-400">
+            上のボタンを押して演習問題を選びましょう！
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== モーダル 3: データ管理 (JSON保存・読込・一括リセット) ==================== -->
+  <div id="modal-data" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="bg-slate-100 dark:bg-slate-800 px-5 py-3.5 flex items-center justify-between border-b border-slate-200 dark:border-slate-700">
+        <h3 class="font-bold text-base text-slate-900 dark:text-white">データ管理・バックアップ</h3>
+        <button id="btn-close-data" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+
+      <div class="p-5 space-y-5 text-xs sm:text-sm">
+        <!-- JSONエクスポート -->
+        <div class="space-y-1.5">
+          <div class="font-bold text-slate-800 dark:text-slate-200">📁 進捗データの書き出し (バックアップ)</div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">現在の全270問の進捗状況・周回数・メモをJSONファイルとして保存します。</p>
+          <button id="btn-export-json" class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition">
+            JSONファイルをダウンロード
+          </button>
+        </div>
+
+        <hr class="border-slate-200 dark:border-slate-800">
+
+        <!-- JSONインポート -->
+        <div class="space-y-1.5">
+          <div class="font-bold text-slate-800 dark:text-slate-200">📥 進捗データの読み込み (復元)</div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">保存したJSONファイルを選択して進捗を復元します。</p>
+          <input type="file" id="input-import-json" accept=".json" class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 dark:file:bg-slate-800 dark:file:text-slate-200">
+        </div>
+
+        <hr class="border-slate-200 dark:border-slate-800">
+
+        <!-- 全データ初期化 -->
+        <div class="space-y-2">
+          <div class="font-bold text-rose-600 dark:text-rose-400">⚠️ 全データの初期化</div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">すべての問題を「未着手(0%)」に戻します。</p>
+          <div id="reset-confirm-area" class="hidden bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-3 rounded-xl space-y-2">
+            <p class="text-xs font-bold text-rose-800 dark:text-rose-200">本当にすべての記録を消去しますか？</p>
+            <div class="flex gap-2">
+              <button id="btn-confirm-reset" class="flex-1 py-1.5 rounded-lg bg-rose-600 text-white font-bold text-xs">はい、初期化する</button>
+              <button id="btn-cancel-reset" class="flex-1 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs">キャンセル</button>
+            </div>
+          </div>
+          <button id="btn-trigger-reset" class="w-full py-2 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-semibold text-xs transition">
+            すべての進捗をリセット...
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold transition-all">
+    保存しました
+  </div>
+
+  <!-- ==================== アプリケーションロジック ==================== -->
+  <script>
+    /**
+     * 1. カリキュラム定義データ（全18章・全270問の目次構造）
+     */
+    const CURRICULUM = [
+      {
+        id: 'sec1',
+        title: '§1 理論化学',
+        shortTitle: '理論',
+        total: 144,
+        chapters: [
+          { num: 1, title: '1 物質の構成粒子', start: 1, end: 14 },
+          { num: 2, title: '2 物質量と化学反応式', start: 15, end: 31 },
+          { num: 3, title: '3 化学結合と結晶', start: 32, end: 46 },
+          { num: 4, title: '4 物質の三態・気体の法則', start: 47, end: 63 },
+          { num: 5, title: '5 溶液', start: 64, end: 79 },
+          { num: 6, title: '6 化学反応とエネルギー', start: 80, end: 91 },
+          { num: 7, title: '7 反応の速さと化学平衡', start: 92, end: 107 },
+          { num: 8, title: '8 酸と塩基の反応', start: 108, end: 126 },
+          { num: 9, title: '9 酸化・還元と電池・電気分解', start: 127, end: 144 }
+        ]
+      },
+      {
+        id: 'sec2',
+        title: '§2 無機化学',
+        shortTitle: '無機',
+        total: 42,
+        chapters: [
+          { num: 10, title: '10 非金属元素', start: 145, end: 161 },
+          { num: 11, title: '11 金属元素', start: 162, end: 174 },
+          { num: 12, title: '12 無機物質の性質・反応', start: 175, end: 186 }
+        ]
+      },
+      {
+        id: 'sec3',
+        title: '§3 有機化学',
+        shortTitle: '有機',
+        total: 84,
+        chapters: [
+          { num: 13, title: '13 脂肪族化合物', start: 187, end: 200 },
+          { num: 14, title: '14 芳香族化合物', start: 201, end: 211 },
+          { num: 15, title: '15 有機化合物の構造と性質・反応', start: 212, end: 232 },
+          { num: 16, title: '16 天然高分子化合物', start: 233, end: 244 },
+          { num: 17, title: '17 合成高分子化合物', start: 245, end: 256 },
+          { num: 18, title: '18 巻末補充問題', start: 257, end: 270 }
+        ]
+      }
+    ];
+
+    const STORAGE_KEY = 'chem_workbook_270_v1';
+    const THEME_KEY = 'chem_workbook_theme_v1';
+
+    // 問題番号(1〜270)から所属セクション・章を逆引きするマップ
+    const PROBLEM_META = {};
+    CURRICULUM.forEach(sec => {
+      sec.chapters.forEach(ch => {
+        for (let p = ch.start; p <= ch.end; p++) {
+          PROBLEM_META[p] = {
+            sectionId: sec.id,
+            sectionTitle: sec.title,
+            chapterNum: ch.num,
+            chapterTitle: ch.title
+          };
+        }
+      });
+    });
+
+    /**
+     * 2. アプリケーション状態 (State)
+     */
+    let appState = {
+      problems: {},     // { [1..270]: { status: 'none'|'done'|'review'|'almost', laps: 0, memo: '', updatedAt: null } }
+      isSampleInitial: false
+    };
+
+    let currentMode = 'cycle'; // 'cycle' | 'done' | 'review' | 'almost' | 'none' | 'memo'
+    let currentFilter = 'all'; // 'all' | 'review' | 'weak' | 'none' | 'done' | 'hasMemo'
+    let activeDetailProb = 1;
+    let isPointerDown = false;
+    let paintedInDrag = new Set();
+
+    /**
+     * 3. 日付ユーティリティ
+     */
+    function getTodayKey() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    /**
+     * 4. ストレージ初期化・ロード・セーブ
+     */
+    function initDefaultState(usePhotoSample = false) {
+      const problems = {};
+      for (let i = 1; i <= 270; i++) {
+        problems[i] = {
+          status: 'none',
+          laps: 0,
+          memo: '',
+          updatedAt: null
+        };
+      }
+      if (usePhotoSample) {
+        const today = getTodayKey();
+        problems[1] = { status: 'done', laps: 1, memo: '', updatedAt: today };
+        problems[2] = { status: 'review', laps: 1, memo: '', updatedAt: today };
+        problems[3] = { status: 'done', laps: 1, memo: '', updatedAt: today };
+      }
+      appState = {
+        problems,
+        isSampleInitial: usePhotoSample
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          initDefaultState(true);
+          saveState();
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        initDefaultState(false);
+        if (parsed && parsed.problems) {
+          for (let i = 1; i <= 270; i++) {
+            if (parsed.problems[i]) {
+              appState.problems[i] = {
+                status: parsed.problems[i].status || 'none',
+                laps: Number(parsed.problems[i].laps) || 0,
+                memo: parsed.problems[i].memo || '',
+                updatedAt: parsed.problems[i].updatedAt || null
+              };
+            }
+          }
+        }
+        appState.isSampleInitial = Boolean(parsed.isSampleInitial);
+      } catch (e) {
+        console.error('Failed to load state:', e);
+        initDefaultState(true);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.error('Failed to save state:', e);
+      }
+    }
+
+    /**
+     * 5. スプレッドシート風2カラム・10列グリッドの生成
+     */
+    function buildChapterElement(chapter) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'chapter-block';
+
+      // 章ヘッダー（写真のグレー帯＋右側の薄いグレー領域を表現）
+      const headerGrid = document.createElement('div');
+      headerGrid.className = 'grid grid-cols-10 border-b border-slate-300 dark:border-slate-700 text-xs';
+
+      // 左4列分（モバイルは5列）：章タイトル（濃いグレー背景）
+      const titleCell = document.createElement('div');
+      titleCell.className = 'col-span-5 sm:col-span-4 bg-[#d9d9d9] dark:bg-slate-800 px-2.5 py-1.5 font-bold text-slate-900 dark:text-slate-100 flex items-center justify-between truncate';
+      titleCell.innerHTML = `<span class="truncate" title="${chapter.title}">${chapter.title}</span>`;
+
+      // 中央1列分：写真の薄いグレー帯
+      const subGrayCell = document.createElement('div');
+      subGrayCell.className = 'col-span-1 bg-[#efefef] dark:bg-slate-800/60 border-r border-slate-200 dark:border-slate-700/60';
+
+      // 右側領域：章ごとの達成数＆一括完了ボタン
+      const statsCell = document.createElement('div');
+      statsCell.className = 'col-span-4 sm:col-span-5 bg-white dark:bg-slate-900 px-2 py-1 flex items-center justify-end gap-2';
+      statsCell.innerHTML = `
+        <span id="ch-stat-${chapter.num}" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">0/${chapter.end - chapter.start + 1}</span>
+        <button data-ch-complete="${chapter.num}" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-emerald-100 dark:bg-slate-800 dark:hover:bg-emerald-950 text-slate-500 hover:text-emerald-700 dark:text-slate-400 transition" title="この章をすべて完了(緑)にする">一括完了</button>
+      `;
+
+      headerGrid.appendChild(titleCell);
+      headerGrid.appendChild(subGrayCell);
+      headerGrid.appendChild(statsCell);
+      wrapper.appendChild(headerGrid);
+
+      // 問題番号10列グリッド（余りマスも罫線付き空セルとして表示）
+      const totalProblems = chapter.end - chapter.start + 1;
+      const totalRows = Math.ceil(totalProblems / 10);
+      const totalCells = totalRows * 10;
+
+      const probGrid = document.createElement('div');
+      probGrid.className = 'grid grid-cols-10 bg-slate-200 dark:bg-slate-700 gap-[1px]';
+
+      for (let idx = 0; idx < totalCells; idx++) {
+        const probNum = chapter.start + idx;
+        if (probNum <= chapter.end) {
+          const cell = document.createElement('div');
+          cell.id = `prob-cell-${probNum}`;
+          cell.dataset.prob = probNum;
+          cell.className = 'problem-cell status-none relative h-9 sm:h-10 flex items-center justify-center text-xs sm:text-sm cursor-pointer select-none';
+
+          // 問題番号ラベル
+          const numSpan = document.createElement('span');
+          numSpan.textContent = probNum;
+          cell.appendChild(numSpan);
+
+          // 右上：周回数バッジ（2周以上のとき表示）
+          const lapBadge = document.createElement('span');
+          lapBadge.id = `prob-lap-${probNum}`;
+          lapBadge.className = 'hidden absolute top-0.5 right-0.5 text-[9px] leading-none font-bold px-1 rounded bg-slate-900/15 dark:bg-white/20 text-current';
+          cell.appendChild(lapBadge);
+
+          // 右下：メモ有無ドット
+          const memoDot = document.createElement('span');
+          memoDot.id = `prob-memo-${probNum}`;
+          memoDot.className = 'hidden absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400';
+          cell.appendChild(memoDot);
+
+          // イベント登録
+          attachCellEvents(cell, probNum);
+
+          probGrid.appendChild(cell);
+        } else {
+          // 端数の余りマス（罫線のみの空セル）
+          const emptyCell = document.createElement('div');
+          emptyCell.className = 'bg-white dark:bg-slate-900 h-9 sm:h-10';
+          probGrid.appendChild(emptyCell);
+        }
+      }
+
+      wrapper.appendChild(probGrid);
+      return wrapper;
+    }
+
+    function renderAllSheets() {
+      const leftContainer = document.getElementById('left-column-chapters');
+      const rightSec2Container = document.getElementById('right-column-sec2');
+      const rightSec3Container = document.getElementById('right-column-sec3');
+
+      leftContainer.innerHTML = '';
+      rightSec2Container.innerHTML = '';
+      rightSec3Container.innerHTML = '';
+
+      // 左カラム：§1 理論化学（第1章〜第9章のみ）
+      CURRICULUM[0].chapters.forEach(ch => {
+        leftContainer.appendChild(buildChapterElement(ch));
+      });
+      // 右カラム上段：§2 無機化学（第10章〜第12章）
+      CURRICULUM[1].chapters.forEach(ch => {
+        rightSec2Container.appendChild(buildChapterElement(ch));
+      });
+      // 右カラム下段：§3 有機化学（第13章〜第18章）
+      CURRICULUM[2].chapters.forEach(ch => {
+        rightSec3Container.appendChild(buildChapterElement(ch));
+      });
+
+      // 章の一括完了ボタンイベント
+      document.querySelectorAll('[data-ch-complete]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const chNum = Number(btn.dataset.chComplete);
+          batchCompleteChapter(chNum);
+        });
+      });
+    }
+
+    /**
+     * 6. セルのインタラクション（タップ・なぞり塗り・長押し/右クリック詳細）
+     */
+    function attachCellEvents(cell, probNum) {
+      let longPressTimer = null;
+
+      cell.addEventListener('pointerdown', (e) => {
+        if (e.button === 2) return;
+        isPointerDown = true;
+        paintedInDrag.clear();
+
+        longPressTimer = setTimeout(() => {
+          isPointerDown = false;
+          openDetailModal(probNum);
+        }, 500);
+      });
+
+      cell.addEventListener('pointerup', () => {
+        if (longPressTimer) clearTimeout(longPressTimer);
+      });
+
+      cell.addEventListener('pointerleave', () => {
+        if (longPressTimer) clearTimeout(longPressTimer);
+      });
+
+      cell.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (longPressTimer) clearTimeout(longPressTimer);
+        handleProblemAction(probNum);
+      });
+
+      cell.addEventListener('pointerenter', () => {
+        if (isPointerDown && ['done', 'review', 'almost', 'none'].includes(currentMode)) {
+          if (!paintedInDrag.has(probNum)) {
+            paintedInDrag.add(probNum);
+            setProblemStatus(probNum, currentMode);
+          }
+        }
+      });
+
+      cell.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        if (longPressTimer) clearTimeout(longPressTimer);
+        openDetailModal(probNum);
+      });
+    }
+
+    window.addEventListener('pointerup', () => {
+      isPointerDown = false;
+      paintedInDrag.clear();
+    });
+
+    function handleProblemAction(probNum) {
+      if (currentMode === 'memo') {
+        openDetailModal(probNum);
+        return;
+      }
+
+      const currentStatus = appState.problems[probNum].status;
+      let nextStatus = 'none';
+
+      if (currentMode === 'cycle') {
+        // 順番切替: 未着手 -> 完了(緑) -> 要復習(赤) -> △微妙(黄) -> 未着手
+        const order = ['none', 'done', 'review', 'almost'];
+        const nextIdx = (order.indexOf(currentStatus) + 1) % order.length;
+        nextStatus = order[nextIdx];
+      } else {
+        // 同じ色をもう一度タップした場合は未着手に戻すトグル動作
+        nextStatus = (currentStatus === currentMode) ? 'none' : currentMode;
+      }
+
+      setProblemStatus(probNum, nextStatus);
+    }
+
+    function setProblemStatus(probNum, status) {
+      const p = appState.problems[probNum];
+      const prevStatus = p.status;
+      p.status = status;
+
+      if (status !== 'none' && prevStatus !== status) {
+        p.updatedAt = getTodayKey();
+        if (p.laps === 0) p.laps = 1;
+      }
+
+      if (appState.isSampleInitial) {
+        appState.isSampleInitial = false;
+        document.getElementById('sample-banner').classList.add('hidden');
+      }
+
+      saveState();
+      updateSingleCellUI(probNum);
+      updateAllStatsUI();
+    }
+
+    function batchCompleteChapter(chNum) {
+      let targetCh = null;
+      CURRICULUM.forEach(sec => {
+        sec.chapters.forEach(ch => {
+          if (ch.num === chNum) targetCh = ch;
+        });
+      });
+      if (!targetCh) return;
+
+      let allDone = true;
+      for (let p = targetCh.start; p <= targetCh.end; p++) {
+        if (appState.problems[p].status !== 'done') {
+          allDone = false;
+          break;
+        }
+      }
+
+      const today = getTodayKey();
+      for (let p = targetCh.start; p <= targetCh.end; p++) {
+        appState.problems[p].status = allDone ? 'none' : 'done';
+        if (!allDone) {
+          appState.problems[p].updatedAt = today;
+          if (appState.problems[p].laps === 0) appState.problems[p].laps = 1;
+        }
+        updateSingleCellUI(p);
+      }
+
+      saveState();
+      updateAllStatsUI();
+      showToast(allDone ? `${targetCh.title} を未着手に戻しました` : `${targetCh.title} をすべて完了にしました`);
+    }
+
+    /**
+     * 7. UI更新処理（セル表示・上部ダッシュボード統計・フィルター）
+     */
+    function updateSingleCellUI(probNum) {
+      const cell = document.getElementById(`prob-cell-${probNum}`);
+      if (!cell) return;
+      const data = appState.problems[probNum];
+
+      cell.classList.remove('status-none', 'status-done', 'status-review', 'status-almost');
+      cell.classList.add(`status-${data.status}`);
+
+      const lapBadge = document.getElementById(`prob-lap-${probNum}`);
+      if (data.laps >= 2) {
+        lapBadge.textContent = `${data.laps}周`;
+        lapBadge.classList.remove('hidden');
+      } else {
+        lapBadge.classList.add('hidden');
+      }
+
+      const memoDot = document.getElementById(`prob-memo-${probNum}`);
+      if (data.memo && data.memo.trim().length > 0) {
+        memoDot.classList.remove('hidden');
+      } else {
+        memoDot.classList.add('hidden');
+      }
+
+      applyFilterToCell(cell, data);
+    }
+
+    function applyFilterToCell(cell, data) {
+      let match = true;
+      if (currentFilter === 'review') {
+        match = data.status === 'review';
+      } else if (currentFilter === 'weak') {
+        match = data.status === 'review' || data.status === 'almost';
+      } else if (currentFilter === 'none') {
+        match = data.status === 'none';
+      } else if (currentFilter === 'done') {
+        match = data.status === 'done';
+      } else if (currentFilter === 'hasMemo') {
+        match = (data.memo && data.memo.trim().length > 0) || data.laps >= 2;
+      }
+
+      if (match) {
+        cell.classList.remove('cell-dimmed');
+      } else {
+        cell.classList.add('cell-dimmed');
+      }
+    }
+
+    function updateAllCellsUI() {
+      for (let i = 1; i <= 270; i++) {
+        updateSingleCellUI(i);
+      }
+    }
+
+    function updateAllStatsUI() {
+      let totalDone = 0;
+      let totalReview = 0;
+      let totalAlmost = 0;
+      let totalNone = 0;
+
+      const secStats = {
+        sec1: { done: 0, review: 0, almost: 0, total: 144 },
+        sec2: { done: 0, review: 0, almost: 0, total: 42 },
+        sec3: { done: 0, review: 0, almost: 0, total: 84 }
+      };
+
+      CURRICULUM.forEach(sec => {
+        sec.chapters.forEach(ch => {
+          let chDone = 0;
+          const chTotal = ch.end - ch.start + 1;
+          for (let p = ch.start; p <= ch.end; p++) {
+            const st = appState.problems[p].status;
+            if (st === 'done') {
+              totalDone++;
+              secStats[sec.id].done++;
+              chDone++;
+            } else if (st === 'review') {
+              totalReview++;
+              secStats[sec.id].review++;
+            } else if (st === 'almost') {
+              totalAlmost++;
+              secStats[sec.id].almost++;
+            } else {
+              totalNone++;
+            }
+          }
+          const chStatEl = document.getElementById(`ch-stat-${ch.num}`);
+          if (chStatEl) {
+            chStatEl.textContent = `${chDone}/${chTotal}`;
+          }
+        });
+      });
+
+      const totalPercent = ((totalDone / 270) * 100).toFixed(1) + '%';
+
+      // 上部ダッシュボード：全体進捗カード更新
+      document.getElementById('stat-total-percent').textContent = totalPercent;
+      document.getElementById('stat-total-done').textContent = totalDone;
+      document.getElementById('count-done').textContent = totalDone;
+      document.getElementById('count-review').textContent = totalReview;
+      document.getElementById('count-almost').textContent = totalAlmost;
+      document.getElementById('count-none').textContent = totalNone;
+
+      document.getElementById('bar-total-done').style.width = `${(totalDone / 270) * 100}%`;
+      document.getElementById('bar-total-almost').style.width = `${(totalAlmost / 270) * 100}%`;
+      document.getElementById('bar-total-review').style.width = `${(totalReview / 270) * 100}%`;
+
+      // 上部ダッシュボード：分野別達成率カード更新
+      ['sec1', 'sec2', 'sec3'].forEach(secId => {
+        const s = secStats[secId];
+        const pct = ((s.done / s.total) * 100).toFixed(1) + '%';
+        document.getElementById(`${secId}-count`).textContent = `${s.done} / ${s.total}問`;
+        document.getElementById(`${secId}-percent`).textContent = pct;
+        document.getElementById(`header-${secId}-summary`).textContent = `${s.done} / ${s.total} (${pct})`;
+
+        document.getElementById(`bar-${secId}-done`).style.width = `${(s.done / s.total) * 100}%`;
+        document.getElementById(`bar-${secId}-almost`).style.width = `${(s.almost / s.total) * 100}%`;
+        document.getElementById(`bar-${secId}-review`).style.width = `${(s.review / s.total) * 100}%`;
+      });
+    }
+
+    /**
+     * 8. ツールバー（モード切替・問題番号ジャンプ）
+     */
+    function updateModeButtonsUI() {
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        const m = btn.dataset.mode;
+        if (m === currentMode) {
+          btn.className = 'mode-btn px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border border-indigo-600 bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 shadow-xs transition';
+        } else {
+          btn.className = 'mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 transition';
+        }
+      });
+    }
+
+    function jumpToProblem(probNum) {
+      const target = document.getElementById(`prob-cell-${probNum}`);
+      if (!target) {
+        showToast('問題番号は 1〜270 の間で入力してください');
+        return;
+      }
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.classList.remove('cell-jump-highlight');
+      void target.offsetWidth; // リフローでアニメーション再実行
+      target.classList.add('cell-jump-highlight');
+      setTimeout(() => {
+        target.classList.remove('cell-jump-highlight');
+      }, 3300);
+    }
+
+    /**
+     * 9. 詳細・メモモーダル制御
+     */
+    function openDetailModal(probNum) {
+      activeDetailProb = probNum;
+      const meta = PROBLEM_META[probNum];
+      const data = appState.problems[probNum];
+
+      document.getElementById('detail-section-badge').textContent = `${meta.sectionTitle} / ${meta.chapterTitle}`;
+      document.getElementById('detail-prob-num').textContent = `#${probNum}`;
+      document.getElementById('detail-lap-count').textContent = `${data.laps}周`;
+      document.getElementById('detail-last-date').textContent = `最終記録: ${data.updatedAt || 'なし'}`;
+      document.getElementById('detail-memo-input').value = data.memo || '';
+
+      updateDetailStatusButtonsUI(data.status);
+
+      const modal = document.getElementById('modal-detail');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function updateDetailStatusButtonsUI(activeStatus) {
+      document.querySelectorAll('.detail-status-btn').forEach(btn => {
+        const st = btn.dataset.setStatus;
+        if (st === activeStatus) {
+          btn.className = 'detail-status-btn py-2 px-2 rounded-xl border-2 border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/60 text-xs font-bold flex flex-col items-center gap-1 transition';
+        } else {
+          btn.className = 'detail-status-btn py-2 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium flex flex-col items-center gap-1 opacity-75 hover:opacity-100 transition';
+        }
+      });
+    }
+
+    function saveCurrentDetailMemo() {
+      const p = appState.problems[activeDetailProb];
+      p.memo = document.getElementById('detail-memo-input').value.trim();
+      saveState();
+      updateSingleCellUI(activeDetailProb);
+      updateAllStatsUI();
+    }
+
+    function closeDetailModal() {
+      saveCurrentDetailMemo();
+      const modal = document.getElementById('modal-detail');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /**
+     * 10. 復習ガチャ（ランダムピックアップ）
+     */
+    function spinReviewGacha(count) {
+      const statusFilter = document.getElementById('gacha-target-status').value;
+      const secFilter = document.getElementById('gacha-target-sec').value;
+
+      const candidates = [];
+      for (let i = 1; i <= 270; i++) {
+        const p = appState.problems[i];
+        const meta = PROBLEM_META[i];
+
+        if (secFilter !== 'all' && meta.sectionId !== secFilter) continue;
+
+        if (statusFilter === 'review_almost' && !(p.status === 'review' || p.status === 'almost')) continue;
+        if (statusFilter === 'review' && p.status !== 'review') continue;
+        if (statusFilter === 'almost' && p.status !== 'almost') continue;
+        if (statusFilter === 'none' && p.status !== 'none') continue;
+
+        candidates.push(i);
+      }
+
+      const container = document.getElementById('gacha-results');
+      container.innerHTML = '';
+
+      if (candidates.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-6 text-xs text-rose-500 font-semibold">
+            条件に一致する問題がありません。対象ステータスや分野を変更してみてください。
+          </div>
+        `;
+        return;
+      }
+
+      const shuffled = candidates.sort(() => Math.random() - 0.5).slice(0, count);
+
+      shuffled.forEach(probNum => {
+        const meta = PROBLEM_META[probNum];
+        const data = appState.problems[probNum];
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700';
+        row.innerHTML = `
+          <div>
+            <div class="text-[10px] text-slate-400">${meta.chapterTitle}</div>
+            <div class="font-bold text-sm text-slate-900 dark:text-white">問 ${probNum} <span class="text-xs font-normal text-slate-500">(${data.laps}周)</span></div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button data-gacha-done="${probNum}" class="px-2.5 py-1 rounded-lg bg-[#d9ead3] text-emerald-950 font-bold text-xs hover:brightness-95">✓ 完了にする</button>
+            <button data-gacha-detail="${probNum}" class="px-2 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs">詳細</button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll('[data-gacha-done]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const num = Number(btn.dataset.gachaDone);
+          setProblemStatus(num, 'done');
+          btn.textContent = '完了済!';
+          btn.disabled = true;
+          btn.classList.add('opacity-50');
+        });
+      });
+
+      container.querySelectorAll('[data-gacha-detail]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const num = Number(btn.dataset.gachaDetail);
+          document.getElementById('modal-gacha').classList.add('hidden');
+          document.getElementById('modal-gacha').classList.remove('flex');
+          openDetailModal(num);
+        });
+      });
+    }
+
+    /**
+     * 11. トースト通知＆テーマ管理
+     */
+    let toastTimeout = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        t.classList.add('hidden');
+      }, 2400);
+    }
+
+    function initTheme() {
+      const savedTheme = localStorage.getItem(THEME_KEY);
+      if (savedTheme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    }
+
+    /**
+     * 12. 初期セットアップとイベントバインド
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      loadState();
+      renderAllSheets();
+      updateModeButtonsUI();
+      updateAllCellsUI();
+      updateAllStatsUI();
+
+      // サンプル初期状態バナーの表示判定
+      if (appState.isSampleInitial) {
+        document.getElementById('sample-banner').classList.remove('hidden');
+      }
+
+      document.getElementById('btn-clear-sample').addEventListener('click', () => {
+        initDefaultState(false);
+        saveState();
+        updateAllCellsUI();
+        updateAllStatsUI();
+        document.getElementById('sample-banner').classList.add('hidden');
+        showToast('すべて未着手(0%)にリセットしました');
+      });
+
+      document.getElementById('btn-dismiss-banner').addEventListener('click', () => {
+        appState.isSampleInitial = false;
+        saveState();
+        document.getElementById('sample-banner').classList.add('hidden');
+      });
+
+      // モード切替ボタン
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentMode = btn.dataset.mode;
+          updateModeButtonsUI();
+        });
+      });
+
+      // フィルター切替
+      document.getElementById('filter-select').addEventListener('change', (e) => {
+        currentFilter = e.target.value;
+        updateAllCellsUI();
+      });
+
+      // 問題番号ジャンプ
+      document.getElementById('jump-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = Number(document.getElementById('jump-input').value);
+        if (val >= 1 && val <= 270) {
+          jumpToProblem(val);
+        } else {
+          showToast('1〜270 の問題番号を入力してください');
+        }
+      });
+
+      // テーマ切替
+      document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      });
+
+      // 詳細モーダル内イベント
+      document.querySelectorAll('.detail-status-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const st = btn.dataset.setStatus;
+          setProblemStatus(activeDetailProb, st);
+          updateDetailStatusButtonsUI(st);
+          document.getElementById('detail-lap-count').textContent = `${appState.problems[activeDetailProb].laps}周`;
+        });
+      });
+
+      document.getElementById('btn-lap-plus').addEventListener('click', () => {
+        const p = appState.problems[activeDetailProb];
+        p.laps = (p.laps || 0) + 1;
+        p.updatedAt = getTodayKey();
+        document.getElementById('detail-lap-count').textContent = `${p.laps}周`;
+        document.getElementById('detail-last-date').textContent = `最終記録: ${p.updatedAt}`;
+        saveState();
+        updateSingleCellUI(activeDetailProb);
+        updateAllStatsUI();
+      });
+
+      document.getElementById('btn-lap-minus').addEventListener('click', () => {
+        const p = appState.problems[activeDetailProb];
+        p.laps = Math.max(0, (p.laps || 0) - 1);
+        document.getElementById('detail-lap-count').textContent = `${p.laps}周`;
+        saveState();
+        updateSingleCellUI(activeDetailProb);
+      });
+
+      document.querySelectorAll('.quick-tag').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const textarea = document.getElementById('detail-memo-input');
+          const tag = btn.textContent;
+          textarea.value = textarea.value ? `${textarea.value} ${tag}` : tag;
+        });
+      });
+
+      document.getElementById('btn-prev-prob').addEventListener('click', () => {
+        saveCurrentDetailMemo();
+        const prev = activeDetailProb > 1 ? activeDetailProb - 1 : 270;
+        openDetailModal(prev);
+      });
+
+      document.getElementById('btn-next-prob').addEventListener('click', () => {
+        saveCurrentDetailMemo();
+        const next = activeDetailProb < 270 ? activeDetailProb + 1 : 1;
+        openDetailModal(next);
+      });
+
+      document.getElementById('btn-close-detail').addEventListener('click', closeDetailModal);
+      document.getElementById('btn-save-detail').addEventListener('click', () => {
+        closeDetailModal();
+        showToast(`問${activeDetailProb} の記録を保存しました`);
+      });
+
+      // ガチャモーダル制御
+      const modalGacha = document.getElementById('modal-gacha');
+      document.getElementById('btn-open-gacha').addEventListener('click', () => {
+        modalGacha.classList.remove('hidden');
+        modalGacha.classList.add('flex');
+      });
+      document.getElementById('btn-close-gacha').addEventListener('click', () => {
+        modalGacha.classList.add('hidden');
+        modalGacha.classList.remove('flex');
+      });
+      document.getElementById('btn-spin-1').addEventListener('click', () => spinReviewGacha(1));
+      document.getElementById('btn-spin-5').addEventListener('click', () => spinReviewGacha(5));
+
+      // データ管理モーダル制御
+      const modalData = document.getElementById('modal-data');
+      document.getElementById('btn-open-data').addEventListener('click', () => {
+        document.getElementById('reset-confirm-area').classList.add('hidden');
+        modalData.classList.remove('hidden');
+        modalData.classList.add('flex');
+      });
+      document.getElementById('btn-close-data').addEventListener('click', () => {
+        modalData.classList.add('hidden');
+        modalData.classList.remove('flex');
+      });
+
+      // JSONエクスポート
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `chemistry_progress_${getTodayKey()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('バックアップJSONを保存しました');
+      });
+
+      // JSONインポート
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const imported = JSON.parse(ev.target.result);
+            if (imported && imported.problems) {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(imported));
+              loadState();
+              updateAllCellsUI();
+              updateAllStatsUI();
+              modalData.classList.add('hidden');
+              modalData.classList.remove('flex');
+              showToast('データを復元しました');
+            }
+          } catch (err) {
+            showToast('ファイルの形式が正しくありません');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // リセット確認
+      document.getElementById('btn-trigger-reset').addEventListener('click', () => {
+        document.getElementById('reset-confirm-area').classList.remove('hidden');
+      });
+      document.getElementById('btn-cancel-reset').addEventListener('click', () => {
+        document.getElementById('reset-confirm-area').classList.add('hidden');
+      });
+      document.getElementById('btn-confirm-reset').addEventListener('click', () => {
+        initDefaultState(false);
+        saveState();
+        updateAllCellsUI();
+        updateAllStatsUI();
+        document.getElementById('sample-banner').classList.add('hidden');
+        modalData.classList.add('hidden');
+        modalData.classList.remove('flex');
+        showToast('全270問のデータを初期化しました');
+      });
+
+      // モーダル背景クリックで閉じる
+      [document.getElementById('modal-detail'), modalGacha, modalData].forEach(m => {
+        m.addEventListener('click', (e) => {
+          if (e.target === m) {
+            if (m.id === 'modal-detail') closeDetailModal();
+            else {
+              m.classList.add('hidden');
+              m.classList.remove('flex');
+            }
+          }
+        });
+      });
+    });
+  </script>
+</body>
+</html>
