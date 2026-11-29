@@ -25,7 +25,7 @@
   </script>
   <style>
     /* =========================================================
-       スプレッドシート再現・テーマ変数（ライト／ダーク）
+       スプレッドシート再現・テーマ変数（ライト／ダーク両対応）
        ========================================================= */
     :root {
       --grid-border: #d4d4d8;
@@ -90,6 +90,11 @@
       -webkit-user-select: none;
     }
 
+    input, textarea, select {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
     .tabular-nums {
       font-variant-numeric: tabular-nums;
     }
@@ -103,7 +108,7 @@
 
     .sheet-table td {
       border: 1px solid var(--grid-border);
-      height: 31px;
+      height: 32px;
       padding: 0;
       font-size: 12px;
       line-height: 1;
@@ -155,12 +160,13 @@
       font-weight: 600;
     }
 
-    /* 問題番号セル（数字のみをすっきり中央表示） */
+    /* 問題番号セル（数字のみを中央にすっきり表示） */
     .sheet-table td.prob-cell {
       cursor: pointer;
       font-family: "Inter", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
       font-weight: 600;
       touch-action: manipulation;
+      -webkit-touch-callout: none;
     }
 
     .sheet-table td.prob-cell:hover:not(.is-selected) {
@@ -217,7 +223,6 @@
       outline-offset: -1px;
       z-index: 10;
     }
-    /* 要復習＋選択状態の同時適用時はさらに見分けやすく内側オレンジをわずかに深く */
     .sheet-table td.is-selected.is-review {
       box-shadow: inset 0 0 0 3px var(--review-color);
       z-index: 11;
@@ -236,7 +241,7 @@
       pointer-events: none;
     }
 
-    /* フィルタリング減光・強調 */
+    /* フィルタリング減光 */
     .sheet-table td.filtered-dim {
       opacity: 0.16;
     }
@@ -266,7 +271,6 @@
       background-color: var(--hm-0-bg);
       box-shadow: inset 0 0 0 2px var(--review-color);
       border-color: var(--review-color);
-      position: relative;
     }
 
     /* 印刷スタイル */
@@ -290,7 +294,7 @@
     }
   </style>
 </head>
-<body class="bg-zinc-100 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 min-h-screen flex flex-col pb-36 sm:pb-28 transition-colors duration-200">
+<body class="bg-zinc-100 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 min-h-screen flex flex-col pb-40 sm:pb-28 transition-colors duration-200">
 
   <!-- =========================================================
        上部コントロールヘッダー (no-print)
@@ -328,13 +332,19 @@
         <!-- 右側：Googleアカウント連携 & ユーティリティボタン -->
         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
           
-          <!-- Googleアカウント連携エリア -->
+          <!-- Googleアカウント連携エリア（初回解決まで「認証確認中...」表示でチラつき防止） -->
           <div id="authArea" class="flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800 px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700">
+            <!-- 認証確認中（リロード直後のセッション復元待ち） -->
+            <div id="authCheckingView" class="hidden flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
+              <span class="inline-block w-3 h-3 rounded-full border-2 border-zinc-400 border-t-blue-600 animate-spin"></span>
+              <span>認証確認中...</span>
+            </div>
+
             <!-- 未ログイン時 -->
             <div id="authLoggedOutView" class="flex items-center gap-2">
-              <span class="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-700">
+              <span id="disconnectedSyncBadge" class="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-700">
                 <span class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
-                <span id="localSyncBadgeText">ローカル保存中</span>
+                <span>未接続</span>
               </span>
               <button onclick="handleGoogleSignIn()" id="googleLoginBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-600 text-xs font-semibold text-zinc-800 dark:text-zinc-100 shadow-2xs transition-colors">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
@@ -364,7 +374,7 @@
           <!-- 同期設定 / JSONバックアップ -->
           <button onclick="openSyncModal()" class="px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-200 flex items-center gap-1 transition-colors" title="クラウド同期設定・JSONバックアップ・リセット">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
-            <span class="hidden sm:inline">同期・保存</span>
+            <span class="hidden sm:inline">同期設定</span>
           </button>
 
           <!-- 単元構成編集 -->
@@ -420,7 +430,7 @@
             単元率: ON
           </button>
 
-          <!-- フィルタ（すべて / 未着手 / 完了 / 要復習 / 2回以上 / メモあり） -->
+          <!-- フィルタ -->
           <select id="filterSelect" onchange="setFilter(this.value)" aria-label="表示フィルタ" class="bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-[11px] font-semibold rounded-lg px-2.5 py-1 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
             <option value="all">フィルタ: すべて</option>
             <option value="untouched">未着手 (0回)</option>
@@ -515,9 +525,9 @@
     <!-- 下部操作ヒント (no-print) -->
     <div class="no-print mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400 px-1">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span>👆 <strong>安全操作:</strong> セルをタップして選択 → 下のバーで「完了(+1)」「要復習」「削除」を実行</span>
-        <span>📚 <strong>単元選択:</strong> 単元見出しバーをクリックすると単元の全問題を選択</span>
-        <span class="hidden lg:inline">⌨️ <strong>キー操作:</strong> 矢印(移動) / Enter(完了+1) / R(要復習) / Del(削除) / Esc(解除) / Ctrl+Z(戻す)</span>
+        <span>👆 <strong>安全操作:</strong> タップで選択 → 下のバーで「完了(+1)」「-1」「要復習」「削除」</span>
+        <span>⚡ <strong>クイック編集:</strong> 右クリック(PC) / 長押し(iPad・スマホ)で回数・要復習・メモを直接編集</span>
+        <span class="hidden lg:inline">⌨️ <strong>キー:</strong> 矢印(移動) / Enter(完了+1) / R(要復習) / Del(削除) / Esc(解除) / Ctrl+Z(戻す)</span>
       </div>
       <div>
         <button onclick="window.print()" class="hover:text-zinc-800 dark:hover:text-zinc-200 underline">印刷 / PDF出力</button>
@@ -551,7 +561,7 @@
               </span>
             </div>
             <p id="barSelectionSub" class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate max-w-[360px] sm:max-w-[480px]">
-              問題番号または単元バーをタップすると選択されます（PCはCtrl/Shiftで複数選択可）
+              問題番号または単元バーをタップすると選択されます（右クリック/長押しで詳細編集）
             </p>
           </div>
         </div>
@@ -576,7 +586,7 @@
         </button>
 
         <!-- 回数微調整：-1 -->
-        <button onclick="actionDecrementSelected()" id="actMinusBtn" disabled class="px-3 py-2 rounded-xl border border-zinc-300 dark:border-zinc-600 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-[0.98] disabled:opacity-35 disabled:cursor-not-allowed text-zinc-800 dark:text-zinc-100 font-bold text-xs sm:text-sm transition-all" title="選択中セルの演習回数を1回減らす">
+        <button onclick="actionDecrementSelected()" id="actMinusBtn" disabled class="px-3 py-2 rounded-xl border border-zinc-300 dark:border-zinc-600 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-[0.98] disabled:opacity-35 disabled:cursor-not-allowed text-zinc-800 dark:text-zinc-100 font-bold text-xs sm:text-sm transition-all" title="選択中セルの演習回数を1回減らす（1回→0回で未着手へ）">
           -1
         </button>
 
@@ -588,11 +598,11 @@
         <!-- メモ編集（単一選択時のみ有効） -->
         <button onclick="openMemoModal()" id="actMemoBtn" disabled class="px-3 py-2 rounded-xl border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 active:scale-[0.98] disabled:opacity-35 disabled:cursor-not-allowed text-sky-700 dark:text-sky-300 font-bold text-xs sm:text-sm flex items-center gap-1 transition-all" title="単一選択した問題のひとことメモを編集">
           <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-          <span>メモ</span>
+          <span>メモ編集</span>
         </button>
 
         <!-- 削除（選択セルの回数=0・要復習=OFFにリセット） -->
-        <button onclick="actionDeleteSelected()" id="actDeleteBtn" disabled class="px-3 sm:px-3.5 py-2 rounded-xl border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/60 active:scale-[0.98] disabled:opacity-35 disabled:cursor-not-allowed text-red-700 dark:text-red-300 font-bold text-xs sm:text-sm flex items-center gap-1 transition-all" title="選択中セルの記録をリセット（Delキー・Undoで復元可）">
+        <button onclick="actionDeleteSelected()" id="actDeleteBtn" disabled class="px-3 sm:px-3.5 py-2 rounded-xl border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/60 active:scale-[0.98] disabled:opacity-35 disabled:cursor-not-allowed text-red-700 dark:text-red-300 font-bold text-xs sm:text-sm flex items-center gap-1 transition-all" title="選択中セルの回数と要復習をリセット（メモは保護・Delキー）">
           <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
           <span>削除</span>
         </button>
@@ -601,10 +611,10 @@
         <div class="hidden lg:flex items-center gap-1.5 pl-1 border-l border-zinc-200 dark:border-zinc-700">
           <button onclick="undoLastAction()" id="undoBtnDesktop" disabled class="px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 disabled:opacity-35 disabled:cursor-not-allowed text-zinc-700 dark:text-zinc-200 font-semibold text-xs flex items-center gap-1 transition-colors" title="直前の操作を元に戻す (Ctrl+Z)">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
-            <span>戻す</span>
+            <span>元に戻す</span>
           </button>
           <button onclick="clearSelection()" id="clearSelBtnDesktop" disabled class="px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 disabled:opacity-35 disabled:cursor-not-allowed text-zinc-700 dark:text-zinc-200 font-semibold text-xs transition-colors" title="選択を解除 (Esc)">
-            解除
+            選択解除
           </button>
         </div>
       </div>
@@ -613,7 +623,65 @@
   </div>
 
   <!-- =========================================================
-       モーダル1：ひとことメモ編集（単一選択時）
+       クイック編集ポップオーバー（右クリック / 長押しで表示）
+       ========================================================= -->
+  <div id="quickPopoverBackdrop" onclick="closeQuickPopover()" class="fixed inset-0 z-50 hidden bg-black/20"></div>
+  <div id="quickPopover" class="fixed z-50 hidden w-72 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-2xl p-3.5 space-y-3 text-xs">
+    <div class="flex items-start justify-between gap-2 pb-2 border-b border-zinc-100 dark:border-zinc-800">
+      <div class="min-w-0">
+        <div id="qpTitle" class="font-bold text-sm text-zinc-900 dark:text-zinc-100">問題 1 クイック編集</div>
+        <div id="qpChapter" class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate"></div>
+      </div>
+      <button onclick="closeQuickPopover()" class="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <!-- 演習回数コントロール -->
+    <div class="space-y-1.5">
+      <label class="block font-bold text-zinc-700 dark:text-zinc-300">演習回数</label>
+      <div class="flex items-center gap-2">
+        <button onclick="qpStepCount(-1)" class="w-9 h-9 rounded-lg border border-zinc-300 dark:border-zinc-600 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 font-bold text-base text-zinc-800 dark:text-zinc-100">−</button>
+        <input id="qpCountInput" type="number" min="0" max="999" value="0" class="flex-1 h-9 text-center font-bold text-sm rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <button onclick="qpStepCount(1)" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-700 font-bold text-base text-white">＋</button>
+      </div>
+    </div>
+
+    <!-- 要復習トグル -->
+    <div class="flex items-center justify-between py-1">
+      <span class="font-bold text-zinc-700 dark:text-zinc-300">要復習（オレンジ枠線）</span>
+      <button id="qpReviewToggle" onclick="qpToggleReview()" type="button" class="relative inline-flex h-6 w-11 items-center rounded-full bg-zinc-300 dark:bg-zinc-700 transition-colors">
+        <span id="qpReviewKnob" class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform translate-x-1"></span>
+      </button>
+    </div>
+
+    <!-- ひとことメモ -->
+    <div class="space-y-1">
+      <div class="flex items-center justify-between">
+        <label for="qpMemoInput" class="font-bold text-zinc-700 dark:text-zinc-300">ひとことメモ</label>
+        <button onclick="qpClearMemoField()" class="text-[11px] text-red-600 dark:text-red-400 hover:underline">メモを消去</button>
+      </div>
+      <textarea id="qpMemoInput" rows="2" placeholder="解き方のコツや注意点..." class="w-full p-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
+    </div>
+
+    <!-- 下部アクション -->
+    <div class="flex items-center justify-between gap-2 pt-1">
+      <button onclick="qpResetAllFields()" class="px-2.5 py-1.5 rounded-lg border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 font-semibold text-[11px]">
+        完全初期化
+      </button>
+      <div class="flex items-center gap-1.5">
+        <button onclick="closeQuickPopover()" class="px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-600 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 font-medium">
+          閉じる
+        </button>
+        <button onclick="saveQuickPopover()" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-xs">
+          適用
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル1：ひとことメモ編集（下部アクションバー用）
        ========================================================= -->
   <div id="memoModal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4">
@@ -666,33 +734,39 @@
             <span id="modalSyncStatusPill" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200">未接続</span>
           </div>
           <div class="text-xs text-zinc-600 dark:text-zinc-400 space-y-1">
-            <div>プロジェクト: <span id="modalProjectId" class="font-mono font-semibold text-zinc-800 dark:text-zinc-200">-</span></div>
+            <div>接続ソース: <span id="modalConfigSource" class="font-semibold text-zinc-800 dark:text-zinc-200">未設定</span></div>
+            <div>プロジェクトID: <span id="modalProjectId" class="font-mono font-semibold text-zinc-800 dark:text-zinc-200">-</span></div>
             <div>アカウント: <span id="modalAccountInfo" class="font-semibold text-zinc-800 dark:text-zinc-200">未ログイン</span></div>
             <div id="modalAuthErrorBox" class="hidden mt-2 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-[11px] leading-relaxed"></div>
           </div>
         </div>
 
-        <!-- 独自Firebase構成（GitHub Pages等の外部ホスティング向け） -->
+        <!-- 独自Firebase構成（ブラウザへ永続保存しリロード後も自動接続） -->
         <div class="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 space-y-2.5">
           <div class="flex items-center justify-between">
             <h3 class="font-bold text-zinc-900 dark:text-zinc-100">独自Firebaseプロジェクトに接続</h3>
-            <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold">外部公開・単体HTML用</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold">リロード後も自動維持</span>
           </div>
           <p class="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
-            GitHub Pages等で単体HTMLとして運用する場合、Firebaseコンソールの <code class="px-1 py-0.5 rounded bg-zinc-200 dark:bg-zinc-700 font-mono text-[11px]">firebaseConfig</code> JSONを貼り付けて接続できます（HTML冒頭の <code class="px-1 py-0.5 rounded bg-zinc-200 dark:bg-zinc-700 font-mono text-[11px]">EMBEDDED_CUSTOM_FIREBASE_CONFIG</code> に直接記載も可能）。
+            Firebaseコンソールの <code class="px-1 py-0.5 rounded bg-zinc-200 dark:bg-zinc-700 font-mono text-[11px]">firebaseConfig</code> JSONを貼り付けて保存すると、このブラウザに保存され、次回以降も自動接続＋Googleログイン状態が維持されます。
           </p>
           <textarea id="firebaseConfigTextarea" rows="4" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "...", "appId": "..."}' class="w-full p-2.5 rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 font-mono text-[11px] text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <button onclick="connectCustomFirebaseConfig()" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs">
-              このFirebase設定で接続
-            </button>
+            <div class="flex items-center gap-2">
+              <button onclick="connectCustomFirebaseConfig()" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs">
+                保存して接続
+              </button>
+              <button onclick="clearSavedFirebaseConfig()" class="px-2.5 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-600 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium">
+                保存設定を解除
+              </button>
+            </div>
             <details class="text-[11px] text-zinc-500 dark:text-zinc-400">
-              <summary class="cursor-pointer hover:text-zinc-800 dark:hover:text-zinc-200 font-medium">設定手順を見る</summary>
+              <summary class="cursor-pointer hover:text-zinc-800 dark:hover:text-zinc-200 font-medium">設定手順</summary>
               <ol class="list-decimal list-inside mt-1.5 space-y-1 text-[11px] bg-white dark:bg-zinc-900 p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700">
-                <li>Firebase Consoleでプロジェクトを作成し、ウェブアプリを登録</li>
+                <li>Firebase Consoleでウェブアプリを登録し設定JSONを取得</li>
                 <li>Authentication → Sign-in method で「Google」を有効化</li>
-                <li>Authentication → 設定 → 承認済みドメインに公開ドメインを追加</li>
-                <li>Firestore Database を作成し、上の枠にJSONを貼り付けて接続</li>
+                <li>Authentication → Settings → 承認済みドメインに公開ドメインを追加</li>
+                <li>Firestore Databaseを作成し、上の枠にJSONを貼り付けて「保存して接続」</li>
               </ol>
             </details>
           </div>
@@ -778,23 +852,23 @@
   </div>
 
   <!-- =========================================================
-       モーダル4：ログイン時のクラウド／ローカル競合マージ確認
+       モーダル4：初回手動ログイン時のクラウド／ローカル競合マージ確認
        ========================================================= -->
   <div id="mergeConfirmModal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4">
       <h3 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">クラウドデータの引き継ぎ確認</h3>
       <p class="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
-        Googleアカウント側に既存の進捗データが見つかりました。ログイン前にこの画面で記録した変更をどのように扱いますか？
+        Googleアカウント側とこの端末の両方に異なる進捗データが見つかりました。どのように同期しますか？
       </p>
       <div class="flex flex-col gap-2 text-xs font-bold">
         <button onclick="resolveMergeChoice('cloud')" class="w-full py-2.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white">
           クラウドのデータを読み込む（おすすめ）
         </button>
         <button onclick="resolveMergeChoice('merge')" class="w-full py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white">
-          クラウドと現在の入力を統合（回数・要復習・メモをマージ）
+          クラウドと端末のデータを統合（回数・要復習・メモをマージ）
         </button>
         <button onclick="resolveMergeChoice('local')" class="w-full py-2.5 px-3 rounded-lg bg-zinc-200 dark:bg-zinc-700 text-zinc-800 dark:text-zinc-100 hover:opacity-90">
-          現在の入力でクラウドを上書きする
+          この端末のデータでクラウドを上書きする
         </button>
       </div>
     </div>
@@ -809,18 +883,19 @@
   </div>
 
   <!-- =========================================================
-       アプリケーションロジック（ヒートマップ・Excel風選択・Firebase同期）
+       アプリケーションロジック（ログイン維持・完全置換同期・ヒートマップ）
        ========================================================= -->
   <script type="module">
-    import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { initializeApp, deleteApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import {
       getAuth,
       GoogleAuthProvider,
       signInWithPopup,
       signInWithRedirect,
       getRedirectResult,
-      signInWithCustomToken,
-      signInAnonymously,
+      setPersistence,
+      browserLocalPersistence,
+      browserSessionPersistence,
       signOut,
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -833,19 +908,21 @@
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     /**
-     * 【GitHub Pages等で単体HTMLとして公開する場合】
-     * ご自身のFirebaseプロジェクト設定をここに直接記述しておくと、
-     * 開いた瞬間から自動的に接続されます（不要な場合は null のままでOK）。
+     * 【GitHubのSecret Scanning対策のためデフォルトは null】
+     * 独自ビルド時や非公開環境で直接埋め込みたい場合のみここに設定オブジェクトを記載します。
+     * 通常は「同期設定」モーダルから入力すればブラウザへ永続保存され、リロード後も自動接続されます。
      */
-    const EMBEDDED_CUSTOM_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDiJC89wzqza5SiL1CxJ_bFD3_GtsYRQoQ",
-  authDomain: "sinensyu-manage.firebaseapp.com",
-  projectId: "sinensyu-manage",
-  storageBucket: "sinensyu-manage.firebasestorage.app",
-  messagingSenderId: "1051295270104",
-  appId: "1:1051295270104:web:f62c39f74003a574dd03ad",
-  measurementId: "G-SVHHYR0NRF"
-};
+    const EMBEDDED_CUSTOM_FIREBASE_CONFIG = null;
+
+    // 固定のFirebaseアプリ名（毎回変えると永続ログインセッションが復元できなくなるため必ず固定にする）
+    const FIXED_FIREBASE_APP_NAME = 'chemWorkbookTrackerApp';
+
+    // localStorage 保存キー
+    const STORAGE_KEYS = {
+      FIREBASE_CONFIG: 'chem_workbook_firebase_config_v1',
+      STATE_DATA: 'chem_workbook_state_v4',
+      PENDING_MANUAL_LOGIN: 'chem_workbook_manual_login_flag_v1'
+    };
 
     /**
      * 初期データ構成：写真の化学問題集（全19単元・全383問・左右37行完全一致）
@@ -903,123 +980,297 @@
     };
 
     // =========================================================
-    // アプリケーション状態（メモリ管理 ＋ Firestoreリアルタイム同期）
+    // 安全な Storage ヘルパー（プライベートモードや制限環境でも落ちない）
     // =========================================================
-    let workbookConfig = JSON.parse(JSON.stringify(DEFAULT_WORKBOOK));
-    // 新データ構造: records[probNum] = { count: number, review: boolean, memo: string }
-    let records = {};
-    let appSettings = {
-      showChapterRate: true,
-      filter: 'all', // 'all' | 'untouched' | 'completed' | 'review' | '2plus' | 'has_memo'
-      darkMode: false
+    const safeStorage = {
+      getItem(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch {
+          return null;
+        }
+      },
+      setItem(key, value) {
+        try {
+          window.localStorage.setItem(key, value);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      removeItem(key) {
+        try {
+          window.localStorage.removeItem(key);
+        } catch {
+          // ignore
+        }
+      }
     };
 
-    // Excel風 セル選択状態管理
-    let selectedProbs = new Set(); // 選択中の問題番号集合
-    let lastAnchorProb = null;     // Shift範囲選択・矢印キー移動の起点となる問題番号
-    let isMultiSelectMode = false; // iPad/タッチ向け複数選択モード
+    // =========================================================
+    // アプリケーション状態 & 同期制御変数
+    // =========================================================
+    const CLIENT_ID = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : 'cli_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
 
-    // Undo 履歴スタック（最大30件）
+    const state = {
+      workbookConfig: JSON.parse(JSON.stringify(DEFAULT_WORKBOOK)),
+      // progress[probNum] = { count: number, review: boolean, memo: string }
+      progress: {},
+      settings: {
+        showChapterRate: true,
+        filter: 'all', // 'all' | 'untouched' | 'completed' | 'review' | '2plus' | 'has_memo'
+        darkMode: false
+      }
+    };
+
+    // Excel風 選択状態
+    let selectedProbs = new Set();
+    let lastAnchorProb = null;
+    let isMultiSelectMode = false;
+
+    // Undo スタック（最大30件）
     const MAX_UNDO_HISTORY = 30;
     let undoStack = [];
 
-    // Firebase 関連状態
+    // Firebase & リアルタイム同期・巻き戻り防止状態
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'chem-workbook-tracker';
     let fbApp = null;
     let fbAuth = null;
     let fbDb = null;
     let currentUser = null;
     let activeProjectId = null;
+    let activeConfigSource = '未設定';
+    let isAuthChecking = false; // 初回 onAuthStateChanged 解決までは true にしてチラつき防止
+    let isManualLoginInitiated = false; // 手動でログインボタンを押した場合のみ true
+    let unsubscribeAuth = null;
     let unsubscribeSnapshot = null;
+
+    // 書き込みシーケンス＆巻き戻り防止フラグ
+    let localWriteSeq = 0;
+    let localUpdatedAt = 0;
     let syncDebounceTimer = null;
-    let hasUnsyncedLocalEdits = false;
-    let isApplyingRemoteUpdate = false;
+    let hasPendingLocalSave = false; // デバウンス待機中またはFirestore送信中
+    let isCloudWriteInFlight = false;
+    let pendingResaveAfterFlight = false;
     let pendingMergeCloudData = null;
+
+    // モーダル・クイック編集状態
     let editingWorkbookTemp = null;
     let activeMemoProb = null;
+    let qpActiveProb = null;
+    let qpReviewState = false;
+
+    // タッチ長押し制御
+    let longPressTimer = null;
+    let longPressTriggered = false;
+    let touchStartX = 0;
+    let touchStartY = 0;
 
     // =========================================================
-    // 1. 初期化 & Firebase セットアップ
+    // 1. ローカル状態読み込み・保存 & Firebase自動初期化
     // =========================================================
+    function loadLocalState() {
+      try {
+        const raw = safeStorage.getItem(STORAGE_KEYS.STATE_DATA);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.workbookConfig && Array.isArray(parsed.workbookConfig.sections)) {
+          state.workbookConfig = parsed.workbookConfig;
+        }
+        if (parsed.progress && typeof parsed.progress === 'object') {
+          state.progress = normalizeProgressMap(parsed.progress);
+        } else if (parsed.records && typeof parsed.records === 'object') {
+          state.progress = normalizeProgressMap(parsed.records);
+        }
+        if (parsed.settings && typeof parsed.settings === 'object') {
+          if (typeof parsed.settings.showChapterRate === 'boolean') {
+            state.settings.showChapterRate = parsed.settings.showChapterRate;
+          }
+          if (typeof parsed.settings.darkMode === 'boolean') {
+            state.settings.darkMode = parsed.settings.darkMode;
+          }
+        }
+        if (typeof parsed.updatedAt === 'number') {
+          localUpdatedAt = parsed.updatedAt;
+        }
+      } catch (err) {
+        console.warn('ローカルデータの読み込みをスキップ:', err);
+      }
+    }
+
+    function persistLocalState() {
+      const payload = {
+        schemaVersion: 4,
+        workbookConfig: state.workbookConfig,
+        progress: state.progress,
+        settings: {
+          showChapterRate: state.settings.showChapterRate,
+          darkMode: state.settings.darkMode
+        },
+        updatedAt: localUpdatedAt
+      };
+      safeStorage.setItem(STORAGE_KEYS.STATE_DATA, JSON.stringify(payload));
+    }
+
+    /**
+     * Firebase設定の優先順位解決：
+     * (1) EMBEDDED_CUSTOM_FIREBASE_CONFIG
+     * (2) localStorage に保存されたユーザー設定
+     * (3) 環境提供の __firebase_config
+     */
+    function resolveInitialFirebaseConfig() {
+      if (EMBEDDED_CUSTOM_FIREBASE_CONFIG && EMBEDDED_CUSTOM_FIREBASE_CONFIG.apiKey) {
+        return { config: EMBEDDED_CUSTOM_FIREBASE_CONFIG, source: 'コード埋め込み設定' };
+      }
+
+      const savedRaw = safeStorage.getItem(STORAGE_KEYS.FIREBASE_CONFIG);
+      if (savedRaw) {
+        try {
+          const parsed = JSON.parse(savedRaw);
+          if (parsed && parsed.apiKey && parsed.projectId) {
+            return { config: parsed, source: 'ブラウザ保存設定' };
+          }
+        } catch (err) {
+          console.warn('保存済みfirebaseConfigの解析に失敗:', err);
+        }
+      }
+
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const envCfg = typeof __firebase_config === 'string'
+            ? JSON.parse(__firebase_config)
+            : __firebase_config;
+          if (envCfg && envCfg.apiKey) {
+            return { config: envCfg, source: '環境デフォルト設定' };
+          }
+        }
+      } catch (err) {
+        console.warn('__firebase_config の解析に失敗:', err);
+      }
+
+      return { config: null, source: '未設定' };
+    }
+
     async function initApp() {
+      // 1. ローカル進捗・テーマ設定を即復元して描画
+      loadLocalState();
       applyThemeUI();
       updateMultiSelectUI();
       updateChapterRateBtnUI();
       renderSheet();
       setupKeyboardShortcuts();
-      setupNetworkStatusListeners();
+      setupLifecycleFlushListeners();
 
-      // 環境変数または埋め込み設定があればFirebaseを自動初期化
-      let initialConfig = null;
-      try {
-        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-          initialConfig = typeof __firebase_config === 'string'
-            ? JSON.parse(__firebase_config)
-            : __firebase_config;
-        } else if (EMBEDDED_CUSTOM_FIREBASE_CONFIG) {
-          initialConfig = EMBEDDED_CUSTOM_FIREBASE_CONFIG;
-        }
-      } catch (err) {
-        console.warn('Firebase設定の解析に失敗:', err);
+      // リダイレクトログイン経由で戻ってきた場合の手動ログインフラグを復元
+      if (safeStorage.getItem(STORAGE_KEYS.PENDING_MANUAL_LOGIN) === '1') {
+        isManualLoginInitiated = true;
+        safeStorage.removeItem(STORAGE_KEYS.PENDING_MANUAL_LOGIN);
       }
 
-      if (initialConfig && initialConfig.apiKey) {
-        await initializeFirebaseWithConfig(initialConfig, true);
+      // 2. 優先順位に従ってFirebase設定を取得し即座に初期化
+      const resolved = resolveInitialFirebaseConfig();
+      const savedRaw = safeStorage.getItem(STORAGE_KEYS.FIREBASE_CONFIG);
+      if (savedRaw) {
+        const ta = document.getElementById('firebaseConfigTextarea');
+        if (ta) ta.value = savedRaw;
+      }
+
+      if (resolved.config) {
+        await initializeFirebaseWithConfig(resolved.config, resolved.source);
       } else {
+        isAuthChecking = false;
         updateAuthUI();
       }
     }
 
     /**
-     * 指定されたfirebaseConfigでFirebaseを初期化し、認証状態を監視する
+     * Firebase Auth永続化を適用（browserLocalPersistence優先、失敗時のみbrowserSessionPersistence）
      */
-    async function initializeFirebaseWithConfig(config, isAutoEnv = false) {
+    async function ensureAuthPersistence(auth) {
       try {
+        await setPersistence(auth, browserLocalPersistence);
+      } catch (err) {
+        console.warn('browserLocalPersistence の設定に失敗、sessionへフォールバック:', err);
+        try {
+          await setPersistence(auth, browserSessionPersistence);
+        } catch (err2) {
+          console.warn('browserSessionPersistence の設定にも失敗:', err2);
+        }
+      }
+    }
+
+    /**
+     * Firebase初期化（固定アプリ名・永続化設定・getRedirectResult対応・匿名ログイン絶対不可）
+     */
+    async function initializeFirebaseWithConfig(config, sourceLabel) {
+      isAuthChecking = true;
+      updateAuthUI();
+
+      try {
+        // 既存リスナー・既存アプリを安全にクリーンアップ
         if (unsubscribeSnapshot) {
           unsubscribeSnapshot();
           unsubscribeSnapshot = null;
         }
-        if (fbApp) {
-          await deleteApp(fbApp).catch(() => {});
-          fbApp = null;
+        if (unsubscribeAuth) {
+          unsubscribeAuth();
+          unsubscribeAuth = null;
         }
+        const existingApp = getApps().find(a => a.name === FIXED_FIREBASE_APP_NAME);
+        if (existingApp) {
+          await deleteApp(existingApp).catch(() => {});
+        }
+        fbApp = null;
+        fbAuth = null;
+        fbDb = null;
 
-        fbApp = initializeApp(config, 'workbookApp_' + Date.now());
+        // 固定アプリ名で初期化（セッション復元キーをリロード前後で完全一致させる）
+        fbApp = initializeApp(config, FIXED_FIREBASE_APP_NAME);
         fbAuth = getAuth(fbApp);
         fbDb = getFirestore(fbApp);
         activeProjectId = config.projectId || 'configured';
+        activeConfigSource = sourceLabel || 'カスタム設定';
 
-        // リダイレクトログイン結果の確認
-        getRedirectResult(fbAuth).catch((err) => {
-          console.warn('Redirect sign-in check:', err);
-        });
+        // 初期化直後に必ず永続化を設定
+        await ensureAuthPersistence(fbAuth);
 
-        onAuthStateChanged(fbAuth, async (user) => {
-          currentUser = user;
+        // リダイレクト認証（iPad Safari等でのフォールバック）の結果を処理
+        try {
+          const redirResult = await getRedirectResult(fbAuth);
+          if (redirResult && redirResult.user) {
+            isManualLoginInitiated = true;
+            showToast('Googleアカウントでログインしました');
+          }
+        } catch (redirErr) {
+          console.warn('getRedirectResult エラー:', redirErr);
+          if (redirErr && redirErr.code && redirErr.code !== 'auth/no-current-user') {
+            showModalAuthError(`リダイレクトログインエラー (${redirErr.code}): ${redirErr.message}`);
+          }
+        }
+
+        // 認証状態の監視を開始（絶対に signInAnonymously は自動実行しない）
+        unsubscribeAuth = onAuthStateChanged(fbAuth, async (user) => {
+          currentUser = user || null;
+          isAuthChecking = false;
           updateAuthUI();
-          if (user) {
-            await attachFirestoreSync(user);
+
+          if (currentUser) {
+            await attachFirestoreSync(currentUser);
           } else {
             if (unsubscribeSnapshot) {
               unsubscribeSnapshot();
               unsubscribeSnapshot = null;
             }
+            isManualLoginInitiated = false;
           }
         });
 
-        // 組み込み環境では認証を先に完了させる（RULE 3準拠）
-        if (isAutoEnv) {
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await signInWithCustomToken(fbAuth, __initial_auth_token);
-          } else if (!fbAuth.currentUser) {
-            await signInAnonymously(fbAuth);
-          }
-        }
-
         hideModalAuthError();
-        updateAuthUI();
       } catch (err) {
         console.error('Firebase初期化エラー:', err);
+        isAuthChecking = false;
         showModalAuthError(`Firebase接続エラー: ${err.message}`);
         updateAuthUI();
       }
@@ -1039,37 +1290,73 @@
       const userDocRef = doc(fbDb, 'artifacts', appId, 'users', user.uid, 'workbookData', 'main');
       setSyncBadgeState('syncing');
 
+      const manualLoginNow = isManualLoginInitiated;
+      isManualLoginInitiated = false;
+
       try {
         const snap = await getDoc(userDocRef);
 
         if (!snap.exists()) {
-          if (hasUnsyncedLocalEdits || Object.keys(records).length > 0) {
-            await pushDataToFirestoreNow();
-            if (!user.isAnonymous) {
-              showToast('ローカルの進捗データをクラウドへ引き継ぎました');
+          // クラウド側が空なら、ローカルに進捗があれば初回アップロード
+          if (Object.keys(state.progress).length > 0) {
+            await executeCloudWriteNow(true);
+            if (manualLoginNow) {
+              showToast('この端末の進捗をクラウドへ保存しました');
             }
           }
+          setSyncBadgeState(navigator.onLine ? 'synced' : 'offline');
         } else {
           const cloudData = snap.data();
-          if (hasUnsyncedLocalEdits && Object.keys(records).length > 0 && !user.isAnonymous) {
+          const cloudProgress = extractNormalizedProgress(cloudData);
+          const localHasData = Object.keys(state.progress).length > 0;
+          const cloudHasData = Object.keys(cloudProgress).length > 0;
+          const isDifferent = !areProgressMapsEqual(state.progress, cloudProgress);
+
+          // 確認ダイアログは「手動でログインボタンを押した初回時」かつ「両方に異なる進捗がある時」のみ表示
+          // リロードでの自動復元時は確認ダイアログを出さず静かに同期する
+          if (manualLoginNow && localHasData && cloudHasData && isDifferent) {
             pendingMergeCloudData = cloudData;
             document.getElementById('mergeConfirmModal').classList.remove('hidden');
           } else {
-            applyCloudDataToState(cloudData);
+            applyCloudDataToLocal(cloudData);
           }
         }
       } catch (err) {
-        console.warn('初回クラウドデータ確認エラー:', err);
+        console.warn('初回クラウド読み込みエラー:', err);
         setSyncBadgeState('offline');
       }
 
-      // リアルタイム購読（必須のエラーコールバック付き）
+      // リアルタイム購読（巻き戻り防止ガード＋必須エラーコールバック付き）
       unsubscribeSnapshot = onSnapshot(
         userDocRef,
         (docSnap) => {
-          if (docSnap.exists() && !pendingMergeCloudData) {
-            applyCloudDataToState(docSnap.data());
+          // 1. ローカル書き込み反映中のスナップショットはスキップ
+          if (docSnap.metadata && docSnap.metadata.hasPendingWrites) {
+            return;
           }
+          // 2. マージ確認モーダル表示中は上書きしない
+          if (pendingMergeCloudData) {
+            return;
+          }
+          // 3. ローカルで未完了の保存処理（デバウンス待機中・送信中）がある場合は上書きしない
+          if (hasPendingLocalSave || isCloudWriteInFlight) {
+            return;
+          }
+
+          if (docSnap.exists()) {
+            const remoteData = docSnap.data();
+            // 4. 自分自身の古い/同一シーケンスのエコーは無視して巻き戻りを完全防止
+            if (
+              remoteData.clientId === CLIENT_ID &&
+              typeof remoteData.writeSeq === 'number' &&
+              remoteData.writeSeq <= localWriteSeq
+            ) {
+              setSyncBadgeState(navigator.onLine ? 'synced' : 'offline');
+              return;
+            }
+            applyCloudDataToLocal(remoteData);
+          }
+
           setSyncBadgeState(navigator.onLine ? 'synced' : 'offline');
         },
         (error) => {
@@ -1081,83 +1368,191 @@
     }
 
     /**
-     * クラウドから取得したデータをローカル状態へ反映（旧形式データも自動互換変換）
+     * クラウドデータから正規化された progress マップを抽出（新旧キー互換）
      */
-    function applyCloudDataToState(data) {
-      if (!data) return;
-      isApplyingRemoteUpdate = true;
-      try {
-        if (data.workbookConfig && Array.isArray(data.workbookConfig.sections)) {
-          workbookConfig = data.workbookConfig;
-        }
-        if (data.records && typeof data.records === 'object') {
-          records = normalizeRecords(data.records);
-        } else if (data.statusMap && typeof data.statusMap === 'object') {
-          records = normalizeRecords(data.statusMap);
-        }
-        if (data.settings && typeof data.settings === 'object') {
-          if (typeof data.settings.showChapterRate === 'boolean') {
-            appSettings.showChapterRate = data.settings.showChapterRate;
-          }
-          if (typeof data.settings.darkMode === 'boolean') {
-            appSettings.darkMode = data.settings.darkMode;
-          }
-          applyThemeUI();
-          updateChapterRateBtnUI();
-        }
-        hasUnsyncedLocalEdits = false;
-        renderSheet();
-      } finally {
-        isApplyingRemoteUpdate = false;
+    function extractNormalizedProgress(data) {
+      if (!data || typeof data !== 'object') return {};
+      if (data.progress && typeof data.progress === 'object') {
+        return normalizeProgressMap(data.progress);
       }
+      if (data.records && typeof data.records === 'object') {
+        return normalizeProgressMap(data.records);
+      }
+      if (data.statusMap && typeof data.statusMap === 'object') {
+        return normalizeProgressMap(data.statusMap);
+      }
+      return {};
+    }
+
+    function areProgressMapsEqual(a, b) {
+      const keysA = Object.keys(a);
+      const keysB = Object.keys(b);
+      if (keysA.length !== keysB.length) return false;
+      for (const k of keysA) {
+        const ra = a[k];
+        const rb = b[k];
+        if (!rb) return false;
+        if (ra.count !== rb.count || ra.review !== rb.review || ra.memo !== rb.memo) {
+          return false;
+        }
+      }
+      return true;
     }
 
     /**
-     * Firestoreへのデータ書き込み（デバウンス付き）
+     * クラウドから受信した最新データをローカル状態へ反映
      */
-    function scheduleCloudSave() {
-      if (isApplyingRemoteUpdate) return;
-      hasUnsyncedLocalEdits = true;
+    function applyCloudDataToLocal(data) {
+      if (!data) return;
+      if (data.workbookConfig && Array.isArray(data.workbookConfig.sections)) {
+        state.workbookConfig = data.workbookConfig;
+      }
+      state.progress = extractNormalizedProgress(data);
+
+      if (data.settings && typeof data.settings === 'object') {
+        if (typeof data.settings.showChapterRate === 'boolean') {
+          state.settings.showChapterRate = data.settings.showChapterRate;
+        }
+        if (typeof data.settings.darkMode === 'boolean') {
+          state.settings.darkMode = data.settings.darkMode;
+        }
+        applyThemeUI();
+        updateChapterRateBtnUI();
+      }
+      if (typeof data.updatedAt === 'number') {
+        localUpdatedAt = data.updatedAt;
+      }
+
+      persistLocalState();
+      renderSheet();
+    }
+
+    /**
+     * ローカル変更時の保存スケジュール：
+     * 即座に localStorage へ保存し、Firestore へは短いデバウンス（250ms）で
+     * 完全置換 setDoc(docRef, fullPayload)（mergeなし）を実行する
+     */
+    function commitLocalChangeAndSync() {
+      localWriteSeq += 1;
+      localUpdatedAt = Date.now();
+      persistLocalState();
 
       if (!fbDb || !currentUser) return;
+
+      hasPendingLocalSave = true;
       setSyncBadgeState('syncing');
 
       clearTimeout(syncDebounceTimer);
       syncDebounceTimer = setTimeout(() => {
-        pushDataToFirestoreNow();
-      }, 350);
+        syncDebounceTimer = null;
+        executeCloudWriteNow(false);
+      }, 250);
     }
 
-    async function pushDataToFirestoreNow() {
-      if (!fbDb || !currentUser) return;
+    /**
+     * Firestoreへの完全置換書き込み（絶対に { merge: true } を使わない）
+     */
+    async function executeCloudWriteNow(forceNewSeq = false) {
+      if (!fbDb || !currentUser) {
+        hasPendingLocalSave = false;
+        return;
+      }
+
+      if (isCloudWriteInFlight) {
+        pendingResaveAfterFlight = true;
+        return;
+      }
+
+      if (forceNewSeq) {
+        localWriteSeq += 1;
+        localUpdatedAt = Date.now();
+        persistLocalState();
+      }
+
+      const seqToSend = localWriteSeq;
+      const updatedAtToSend = localUpdatedAt || Date.now();
+      const userDocRef = doc(fbDb, 'artifacts', appId, 'users', currentUser.uid, 'workbookData', 'main');
+
+      // 削除されたキーが確実に消えるよう、ドキュメント全体の完全なペイロードを構築
+      const fullPayload = {
+        schemaVersion: 4,
+        clientId: CLIENT_ID,
+        writeSeq: seqToSend,
+        updatedAt: updatedAtToSend,
+        workbookConfig: JSON.parse(JSON.stringify(state.workbookConfig)),
+        progress: JSON.parse(JSON.stringify(state.progress)),
+        settings: {
+          showChapterRate: Boolean(state.settings.showChapterRate),
+          darkMode: Boolean(state.settings.darkMode)
+        }
+      };
+
+      isCloudWriteInFlight = true;
+      setSyncBadgeState('syncing');
+
       try {
-        const userDocRef = doc(fbDb, 'artifacts', appId, 'users', currentUser.uid, 'workbookData', 'main');
-        const payload = {
-          schemaVersion: 3,
-          workbookConfig,
-          records,
-          settings: {
-            showChapterRate: appSettings.showChapterRate,
-            darkMode: appSettings.darkMode
-          },
-          updatedAt: new Date().toISOString()
-        };
-        await setDoc(userDocRef, payload, { merge: true });
-        hasUnsyncedLocalEdits = false;
-        setSyncBadgeState('synced');
+        // 【最重要】mergeオプションを付けずに完全置換することで、削除・0回化キーの残留を根本排除
+        await setDoc(userDocRef, fullPayload);
+        if (localWriteSeq === seqToSend && !pendingResaveAfterFlight && !syncDebounceTimer) {
+          hasPendingLocalSave = false;
+          setSyncBadgeState(navigator.onLine ? 'synced' : 'offline');
+        }
       } catch (err) {
-        console.error('Firestore保存エラー:', err);
+        console.error('Firestore完全置換保存エラー:', err);
+        hasPendingLocalSave = false;
         setSyncBadgeState('offline');
+      } finally {
+        isCloudWriteInFlight = false;
+        if (pendingResaveAfterFlight) {
+          pendingResaveAfterFlight = false;
+          executeCloudWriteNow(false);
+        }
       }
     }
 
     /**
-     * Googleログイン実行
+     * ページ離脱・バックグラウンド移行時に未送信デバウンス分を即時フラッシュ
+     */
+    function flushPendingCloudSave() {
+      if (syncDebounceTimer) {
+        clearTimeout(syncDebounceTimer);
+        syncDebounceTimer = null;
+        executeCloudWriteNow(false);
+      } else if (hasPendingLocalSave && !isCloudWriteInFlight) {
+        executeCloudWriteNow(false);
+      }
+    }
+
+    function setupLifecycleFlushListeners() {
+      window.addEventListener('beforeunload', () => {
+        flushPendingCloudSave();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          flushPendingCloudSave();
+        }
+      });
+      window.addEventListener('online', () => {
+        if (currentUser && fbDb) {
+          if (hasPendingLocalSave) {
+            flushPendingCloudSave();
+          } else {
+            setSyncBadgeState('synced');
+          }
+        }
+      });
+      window.addEventListener('offline', () => {
+        setSyncBadgeState('offline');
+      });
+    }
+
+    /**
+     * Googleログイン実行（ログイン直前に永続化を再保証、ポップアップブロック時はリダイレクトへフォールバック）
      */
     async function handleGoogleSignIn() {
       if (!fbAuth) {
         openSyncModal();
-        showModalAuthError('Googleログインを使うには、下の欄にFirebaseプロジェクトの firebaseConfig JSON を入力して接続してください。');
+        showModalAuthError('Googleログインを使うには、下の欄にFirebaseの firebaseConfig JSON を貼り付けて「保存して接続」を押してください。');
         return;
       }
 
@@ -1166,26 +1561,33 @@
 
       try {
         hideModalAuthError();
+        await ensureAuthPersistence(fbAuth);
+        isManualLoginInitiated = true;
+
         await signInWithPopup(fbAuth, provider);
         showToast('Googleアカウントでログインしました');
       } catch (err) {
         console.warn('signInWithPopupエラー:', err);
-        if (err.code === 'auth/popup-blocked') {
+        if (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment') {
           try {
-            showToast('ポップアップがブロックされたためリダイレクト認証を試みます...');
+            safeStorage.setItem(STORAGE_KEYS.PENDING_MANUAL_LOGIN, '1');
+            showToast('ポップアップが制限されたためリダイレクト認証へ切り替えます...');
             await signInWithRedirect(fbAuth, provider);
           } catch (redirErr) {
+            isManualLoginInitiated = false;
+            safeStorage.removeItem(STORAGE_KEYS.PENDING_MANUAL_LOGIN);
             openSyncModal();
-            showModalAuthError(`ログインに失敗しました (${redirErr.code}): ブラウザのポップアップ許可を確認してください。`);
+            showModalAuthError(`ログインに失敗しました (${redirErr.code}): ブラウザの設定を確認してください。`);
           }
         } else if (err.code === 'auth/cancelled-popup-request' || err.code === 'auth/popup-closed-by-user') {
+          isManualLoginInitiated = false;
           showToast('ログインをキャンセルしました');
         } else {
+          isManualLoginInitiated = false;
           openSyncModal();
           showModalAuthError(
-            `Googleログインが実行できませんでした (${err.code || err.message})。` +
-            ` プレビュー環境や未承認ドメインではポップアップ認証が制限される場合があります。` +
-            ` 独自Firebase設定と承認済みドメインの登録を確認するか、JSONバックアップ機能をご利用ください。`
+            `Googleログインに失敗しました (${err.code || err.message})。` +
+            ` Firebase Consoleの「Authentication → Settings → 承認済みドメイン」に現在のドメインが登録されているか確認してください。`
           );
         }
       }
@@ -1194,12 +1596,14 @@
     async function handleSignOut() {
       if (!fbAuth) return;
       try {
+        flushPendingCloudSave();
         if (unsubscribeSnapshot) {
           unsubscribeSnapshot();
           unsubscribeSnapshot = null;
         }
         await signOut(fbAuth);
         currentUser = null;
+        hasPendingLocalSave = false;
         updateAuthUI();
         showToast('ログアウトしました');
       } catch (err) {
@@ -1208,7 +1612,7 @@
     }
 
     /**
-     * ログイン時のクラウド／ローカル競合マージ解決
+     * 初回手動ログイン時のマージ選択解決
      */
     async function resolveMergeChoice(choice) {
       document.getElementById('mergeConfirmModal').classList.add('hidden');
@@ -1217,16 +1621,16 @@
       if (!cloudData) return;
 
       if (choice === 'cloud') {
-        applyCloudDataToState(cloudData);
+        applyCloudDataToLocal(cloudData);
         showToast('クラウドのデータを読み込みました');
       } else if (choice === 'local') {
-        await pushDataToFirestoreNow();
-        showToast('現在のデータでクラウドを更新しました');
+        await executeCloudWriteNow(true);
+        showToast('この端末のデータでクラウドを上書きしました');
       } else if (choice === 'merge') {
-        const cloudRecs = normalizeRecords(cloudData.records || cloudData.statusMap || {});
-        const merged = { ...cloudRecs };
-        Object.keys(records).forEach((k) => {
-          const lRec = records[k];
+        const cloudProg = extractNormalizedProgress(cloudData);
+        const merged = { ...cloudProg };
+        Object.keys(state.progress).forEach((k) => {
+          const lRec = state.progress[k];
           const cRec = merged[k] || { count: 0, review: false, memo: '' };
           merged[k] = {
             count: Math.max(cRec.count || 0, lRec.count || 0),
@@ -1234,13 +1638,16 @@
             memo: lRec.memo || cRec.memo || ''
           };
         });
-        records = merged;
+        state.progress = normalizeProgressMap(merged);
         renderSheet();
-        await pushDataToFirestoreNow();
-        showToast('クラウドとローカルのデータを統合しました');
+        await executeCloudWriteNow(true);
+        showToast('クラウドと端末のデータを統合しました');
       }
     }
 
+    /**
+     * 同期設定モーダルからカスタムfirebaseConfigを保存して接続
+     */
     async function connectCustomFirebaseConfig() {
       const raw = document.getElementById('firebaseConfigTextarea').value.trim();
       if (!raw) {
@@ -1252,24 +1659,74 @@
         if (!parsed.apiKey || !parsed.projectId) {
           throw new Error('apiKey と projectId が含まれている必要があります。');
         }
-        await initializeFirebaseWithConfig(parsed, false);
-        showToast('Firebaseプロジェクトに接続しました。Googleでログインできます。');
+        // 即座にlocalStorageへ永続保存（リロード後も自動接続）
+        safeStorage.setItem(STORAGE_KEYS.FIREBASE_CONFIG, JSON.stringify(parsed, null, 2));
+        await initializeFirebaseWithConfig(parsed, 'ブラウザ保存設定');
+        showToast('Firebase設定を保存して接続しました（リロード後も維持されます）');
       } catch (err) {
         showModalAuthError(`JSONの形式が正しくありません: ${err.message}`);
       }
     }
 
+    /**
+     * 保存済みカスタムFirebase設定を削除して再初期化
+     */
+    async function clearSavedFirebaseConfig() {
+      safeStorage.removeItem(STORAGE_KEYS.FIREBASE_CONFIG);
+      const ta = document.getElementById('firebaseConfigTextarea');
+      if (ta) ta.value = '';
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+      if (unsubscribeAuth) {
+        unsubscribeAuth();
+        unsubscribeAuth = null;
+      }
+      const existingApp = getApps().find(a => a.name === FIXED_FIREBASE_APP_NAME);
+      if (existingApp) {
+        await deleteApp(existingApp).catch(() => {});
+      }
+      fbApp = null;
+      fbAuth = null;
+      fbDb = null;
+      currentUser = null;
+      activeProjectId = null;
+      activeConfigSource = '未設定';
+
+      const resolved = resolveInitialFirebaseConfig();
+      if (resolved.config) {
+        await initializeFirebaseWithConfig(resolved.config, resolved.source);
+      } else {
+        isAuthChecking = false;
+        updateAuthUI();
+      }
+      showToast('保存済みのFirebase設定を解除しました');
+    }
+
     function updateAuthUI() {
+      const checkingView = document.getElementById('authCheckingView');
       const loggedOutView = document.getElementById('authLoggedOutView');
       const loggedInView = document.getElementById('authLoggedInView');
-      const localBadgeText = document.getElementById('localSyncBadgeText');
+      const disconnectedBadge = document.getElementById('disconnectedSyncBadge');
       const modalStatusPill = document.getElementById('modalSyncStatusPill');
+      const modalSourceEl = document.getElementById('modalConfigSource');
       const modalProjectEl = document.getElementById('modalProjectId');
       const modalAccountEl = document.getElementById('modalAccountInfo');
 
-      const isGoogleSignedIn = currentUser && !currentUser.isAnonymous;
+      if (modalSourceEl) modalSourceEl.textContent = activeConfigSource;
+      if (modalProjectEl) modalProjectEl.textContent = activeProjectId || '-';
 
-      if (isGoogleSignedIn) {
+      if (isAuthChecking) {
+        checkingView.classList.remove('hidden');
+        loggedOutView.classList.add('hidden');
+        loggedInView.classList.add('hidden');
+        return;
+      }
+
+      checkingView.classList.add('hidden');
+
+      if (currentUser) {
         loggedOutView.classList.add('hidden');
         loggedInView.classList.remove('hidden');
 
@@ -1296,53 +1753,37 @@
 
         modalStatusPill.textContent = '☁️ Googleクラウド同期中';
         modalStatusPill.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300';
-        modalProjectEl.textContent = activeProjectId || '-';
         modalAccountEl.textContent = `${displayName} (${currentUser.email || currentUser.uid})`;
       } else {
         loggedOutView.classList.remove('hidden');
         loggedInView.classList.add('hidden');
 
-        if (currentUser && currentUser.isAnonymous && fbDb) {
-          localBadgeText.textContent = 'ゲスト同期中';
-          modalStatusPill.textContent = 'クラウド接続済（ゲスト）';
+        if (fbApp) {
+          disconnectedBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span><span>未ログイン</span>';
+          modalStatusPill.textContent = '接続済（未ログイン）';
           modalStatusPill.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300';
-          modalProjectEl.textContent = activeProjectId || '-';
-          modalAccountEl.textContent = 'ゲストセッション（別端末同期にはGoogleログインが必要）';
         } else {
-          localBadgeText.textContent = 'ローカル保存中';
-          modalStatusPill.textContent = fbApp ? '接続済（未ログイン）' : '未接続（ローカル動作）';
+          disconnectedBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span><span>未接続</span>';
+          modalStatusPill.textContent = '未接続（ローカル保存のみ）';
           modalStatusPill.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200';
-          modalProjectEl.textContent = activeProjectId || '未設定';
-          modalAccountEl.textContent = '未ログイン';
         }
+        modalAccountEl.textContent = '未ログイン';
       }
     }
 
-    function setSyncBadgeState(state) {
+    function setSyncBadgeState(mode) {
       const badge = document.getElementById('cloudSyncBadge');
       if (!badge) return;
-      if (state === 'syncing') {
+      if (mode === 'syncing') {
         badge.textContent = '🔄 同期中...';
         badge.className = 'inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300';
-      } else if (state === 'offline') {
+      } else if (mode === 'offline') {
         badge.textContent = '⚠️ オフライン';
         badge.className = 'inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300';
       } else {
         badge.textContent = '☁️ 同期済み';
         badge.className = 'inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300';
       }
-    }
-
-    function setupNetworkStatusListeners() {
-      window.addEventListener('online', () => {
-        if (currentUser && fbDb) {
-          setSyncBadgeState('syncing');
-          pushDataToFirestoreNow();
-        }
-      });
-      window.addEventListener('offline', () => {
-        setSyncBadgeState('offline');
-      });
     }
 
     function showModalAuthError(msg) {
@@ -1360,26 +1801,40 @@
     }
 
     // =========================================================
-    // 2. データモデル管理・旧バージョン互換変換・Undo
+    // 2. データモデル正規化・0回リセット徹底・Undo
     // =========================================================
     function getRecord(probNum) {
-      const r = records[probNum];
+      const key = String(probNum);
+      const r = state.progress[key];
       if (!r) return { count: 0, review: false, memo: '' };
       return {
-        count: Math.max(0, Number(r.count) || 0),
+        count: Math.max(0, Math.floor(Number(r.count) || 0)),
         review: Boolean(r.review),
         memo: typeof r.memo === 'string' ? r.memo : ''
       };
     }
 
     /**
-     * 新旧あらゆるバージョンからの互換データ正規化
-     * - v1: 数値 { "1": 1|2|3 }
-     * - v2: { "1": { s: 0|1|2|3, c: number, m: string } }
-     * - 旧別形式: { "1": { status: 'done'|'review'|'perfect', count, memo } }
-     * - v3(現行): { "1": { count: number, review: boolean, memo: string } }
+     * 値の設定（count === 0 && !review && memo === '' ならエントリを完全削除）
      */
-    function normalizeRecords(rawObj) {
+    function setRecordInternal(probNum, next) {
+      const key = String(probNum);
+      const cleaned = {
+        count: Math.max(0, Math.floor(Number(next.count) || 0)),
+        review: Boolean(next.review),
+        memo: typeof next.memo === 'string' ? next.memo : ''
+      };
+      if (cleaned.count === 0 && !cleaned.review && cleaned.memo.trim() === '') {
+        delete state.progress[key];
+      } else {
+        state.progress[key] = cleaned;
+      }
+    }
+
+    /**
+     * 新旧フォーマット互換変換（完璧ステータスは完了回数2相当へ吸収し廃止）
+     */
+    function normalizeProgressMap(rawObj) {
       const normalized = {};
       Object.keys(rawObj || {}).forEach((k) => {
         const val = rawObj[k];
@@ -1390,19 +1845,18 @@
         if (typeof val === 'number') {
           if (val === 1) count = 1;
           else if (val === 2) review = true;
-          else if (val === 3) count = 2; // 旧「完璧」は完了2回相当に変換
+          else if (val === 3) count = 2;
         } else if (val && typeof val === 'object') {
           if ('count' in val || 'review' in val || 'status' in val) {
-            const rawCount = Number(val.count) || 0;
-            const status = val.status;
-            if (rawCount > 0) {
+            const rawCount = Number(val.count);
+            if (!Number.isNaN(rawCount) && rawCount >= 0) {
               count = rawCount;
-            } else if (status === 'done') {
+            } else if (val.status === 'done') {
               count = 1;
-            } else if (status === 'perfect') {
+            } else if (val.status === 'perfect') {
               count = 2;
             }
-            review = Boolean(val.review) || status === 'review';
+            review = Boolean(val.review) || val.status === 'review';
             memo = typeof val.memo === 'string' ? val.memo : '';
           } else {
             // v2形式 { s, c, m }
@@ -1416,46 +1870,27 @@
 
         count = Math.max(0, Math.floor(count));
         if (count > 0 || review || memo.trim() !== '') {
-          normalized[k] = { count, review, memo };
+          normalized[String(k)] = { count, review, memo };
         }
       });
       return normalized;
     }
 
-    /**
-     * 変更前にスナップショットをUndoスタックへ積む
-     */
     function pushUndoSnapshot() {
-      undoStack.push(JSON.parse(JSON.stringify(records)));
+      undoStack.push(JSON.parse(JSON.stringify(state.progress)));
       if (undoStack.length > MAX_UNDO_HISTORY) {
         undoStack.shift();
       }
       updateActionBarUI();
     }
 
-    /**
-     * 直前の操作を元に戻す (Undo)
-     */
     function undoLastAction() {
       if (undoStack.length === 0) return;
-      records = undoStack.pop();
+      state.progress = undoStack.pop();
       refreshAllCellsAndStats();
       updateActionBarUI();
-      scheduleCloudSave();
+      commitLocalChangeAndSync();
       showToast('直前の操作を元に戻しました');
-    }
-
-    function setRecordInternal(probNum, next) {
-      const cleaned = {
-        count: Math.max(0, Math.floor(Number(next.count) || 0)),
-        review: Boolean(next.review),
-        memo: typeof next.memo === 'string' ? next.memo : ''
-      };
-      if (cleaned.count === 0 && !cleaned.review && cleaned.memo.trim() === '') {
-        delete records[probNum];
-      } else {
-        records[probNum] = cleaned;
-      }
     }
 
     function getHeatmapLevel(count) {
@@ -1485,7 +1920,7 @@
           const start = parseInt(chap.start, 10);
           const end = parseInt(chap.end, 10);
 
-          // 単元バー：クリックでその単元の全問題を選択（誤書換なし）
+          // 単元バー：タップで単元内の全問題を選択（即座に書き換わらない安全設計）
           let chapRow = `<tr class="cursor-pointer group" onclick="handleChapterHeaderClick('${escapeHtml(chap.id)}', event)" title="タップでこの単元の全問題を選択（データは変更されません）">`;
           chapRow += `<td colspan="4" class="chap-title group-hover:underline">${escapeHtml(chap.title)}</td>`;
           chapRow += `<td class="chap-sub tabular-nums" id="chapRate_${escapeHtml(chap.id)}"></td>`;
@@ -1501,7 +1936,7 @@
               const num = start + i;
               const colIdx = i % 10;
               if (num <= end) {
-                currentCells += `<td class="prob-cell hm-0" data-prob="${num}" data-col="${colIdx}" data-side="${colSide}" id="cell_${num}" onclick="handleCellClick(${num}, event)">${num}</td>`;
+                currentCells += `<td class="prob-cell hm-0" data-prob="${num}" data-col="${colIdx}" data-side="${colSide}" id="cell_${num}" onclick="handleCellClick(${num}, event)" oncontextmenu="handleCellContextMenu(${num}, event)" ontouchstart="handleCellTouchStart(${num}, event)" ontouchmove="handleCellTouchMove(event)" ontouchend="handleCellTouchEnd()" ontouchcancel="handleCellTouchEnd()">${num}</td>`;
               } else {
                 currentCells += `<td></td>`;
               }
@@ -1517,28 +1952,24 @@
       return rows;
     }
 
-    /**
-     * 右下集計行（写真のレイアウト完全維持＋累計演習回数）
-     */
     function buildSummaryRowsHTML() {
       const rows = [];
-      const sec0Name = workbookConfig.sections[0]?.shortName || '理論';
-      const sec1Name = workbookConfig.sections[1]?.shortName || '無機';
-      const sec2Name = workbookConfig.sections[2]?.shortName || '有機';
+      const sec0Name = state.workbookConfig.sections[0]?.shortName || '理論';
+      const sec1Name = state.workbookConfig.sections[1]?.shortName || '無機';
+      const sec2Name = state.workbookConfig.sections[2]?.shortName || '有機';
 
       // 空白1行
       rows.push(createEmptyRowHTML());
 
-      // 集計行1：[完了] [完了数] [全体達成率%(太枠)] [空白] [累計] [累計回数] [空白×4]
+      // 集計行1：[完了] [完了数] [太枠達成率%] [空白] [累計 ○回] [空白×4]
       rows.push(`
         <tr>
           <td class="font-medium">完了</td>
           <td id="sheetDoneCount" class="tabular-nums">0</td>
           <td id="sheetTotalRate" class="thick-box tabular-nums">0.0%</td>
           <td></td>
-          <td class="text-[11px] text-zinc-500 dark:text-zinc-400">累計</td>
-          <td id="sheetTotalReps" colspan="2" class="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 tabular-nums">0回</td>
-          <td></td><td></td><td></td>
+          <td id="sheetTotalReps" colspan="2" class="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 tabular-nums">累計 0回</td>
+          <td></td><td></td><td></td><td></td>
         </tr>
       `);
 
@@ -1564,15 +1995,14 @@
     }
 
     function renderSheet() {
-      document.getElementById('appTitleDisplay').textContent = workbookConfig.title || '化学問題集 進捗管理表';
+      document.getElementById('appTitleDisplay').textContent = state.workbookConfig.title || '化学問題集 進捗管理表';
 
-      const leftSections = workbookConfig.sections.filter(s => s.column === 'left');
-      const rightSections = workbookConfig.sections.filter(s => s.column !== 'left');
+      const leftSections = state.workbookConfig.sections.filter(s => s.column === 'left');
+      const rightSections = state.workbookConfig.sections.filter(s => s.column !== 'left');
 
       const leftRows = buildColumnRowsHTML(leftSections, 'left');
       const rightRows = buildColumnRowsHTML(rightSections, 'right').concat(buildSummaryRowsHTML());
 
-      // 左右の行数を完全一致（デフォルト構成でぴったり37行）
       const maxRows = Math.max(leftRows.length, rightRows.length);
       while (leftRows.length < maxRows) leftRows.push(createEmptyRowHTML());
       while (rightRows.length < maxRows) rightRows.push(createEmptyRowHTML());
@@ -1583,7 +2013,6 @@
       const centerRows = Array.from({ length: maxRows }, () => '<tr><td></td></tr>');
       document.getElementById('centerSpacerBody').innerHTML = centerRows.join('');
 
-      // 存在しなくなった選択番号をクリーンアップ
       const validSet = new Set(getAllProblemNumbers());
       Array.from(selectedProbs).forEach((p) => {
         if (!validSet.has(p)) selectedProbs.delete(p);
@@ -1598,7 +2027,7 @@
 
     function getAllProblemNumbers() {
       const nums = [];
-      workbookConfig.sections.forEach(sec => {
+      state.workbookConfig.sections.forEach(sec => {
         sec.chapters.forEach(chap => {
           const s = parseInt(chap.start, 10);
           const e = parseInt(chap.end, 10);
@@ -1611,7 +2040,7 @@
     }
 
     function findProblemMeta(probNum) {
-      for (const sec of workbookConfig.sections) {
+      for (const sec of state.workbookConfig.sections) {
         for (const chap of sec.chapters) {
           if (probNum >= chap.start && probNum <= chap.end) {
             return { section: sec, chapter: chap };
@@ -1622,16 +2051,16 @@
     }
 
     /**
-     * 全セルのヒートマップ・要復習枠線・選択枠・集計を一括更新
+     * 全セルの描画と全集計の再計算（エントリ不在も count === 0 も確実にレベル0として扱う）
      */
     function refreshAllCellsAndStats() {
       let totalProblems = 0;
       let totalCompleted = 0;
       let totalReps = 0;
       let totalReview = 0;
-      let lvCounts = [0, 0, 0, 0, 0];
+      const lvCounts = [0, 0, 0, 0, 0];
 
-      const sectionStats = workbookConfig.sections.map((sec) => {
+      const sectionStats = state.workbookConfig.sections.map((sec) => {
         let secTotal = 0;
         let secCompleted = 0;
 
@@ -1664,7 +2093,7 @@
 
           const chapRateEl = document.getElementById(`chapRate_${chap.id}`);
           if (chapRateEl) {
-            if (appSettings.showChapterRate && chapTotal > 0) {
+            if (state.settings.showChapterRate && chapTotal > 0) {
               const pct = Math.round((chapCompleted / chapTotal) * 100);
               chapRateEl.textContent = `${pct}%`;
               chapRateEl.className = pct === 100
@@ -1695,7 +2124,7 @@
       const elReps = document.getElementById('sheetTotalReps');
       if (elDone) elDone.textContent = totalCompleted;
       if (elRate) elRate.textContent = overallRateStr;
-      if (elReps) elReps.textContent = `${totalReps}回`;
+      if (elReps) elReps.textContent = `累計 ${totalReps}回`;
 
       for (let i = 0; i < 3; i++) {
         const nEl = document.getElementById(`sheetSecName${i}`);
@@ -1709,7 +2138,7 @@
         }
       }
 
-      // ヘッダー & 凡例 & プログレスバー更新
+      // ヘッダー・プログレスバー更新
       document.getElementById('headerTotalCount').textContent = totalProblems;
       document.getElementById('headerTotalReps').textContent = totalReps;
       document.getElementById('headerReviewCount').textContent = totalReview;
@@ -1737,9 +2166,6 @@
       }
     }
 
-    /**
-     * 単一セルのヒートマップ色・要復習枠線・選択枠・メモドット・フィルタを更新
-     */
     function updateSingleCellDOM(probNum, rec, lv) {
       const cell = document.getElementById(`cell_${probNum}`);
       if (!cell) return;
@@ -1749,20 +2175,10 @@
         'is-review', 'is-selected', 'filtered-dim'
       );
 
-      // 5段階ヒートマップクラス適用
       cell.classList.add(`hm-${lv}`);
+      if (rec.review) cell.classList.add('is-review');
+      if (selectedProbs.has(probNum)) cell.classList.add('is-selected');
 
-      // 要復習の枠線強調
-      if (rec.review) {
-        cell.classList.add('is-review');
-      }
-
-      // Excel風選択枠
-      if (selectedProbs.has(probNum)) {
-        cell.classList.add('is-selected');
-      }
-
-      // メモインジケータ点 & ホバーツールチップ
       let dotEl = cell.querySelector('.prob-memo-dot');
       const hasMemo = rec.memo && rec.memo.trim().length > 0;
       if (hasMemo) {
@@ -1780,8 +2196,7 @@
       if (hasMemo) tipParts.push(`メモ: ${rec.memo}`);
       cell.title = tipParts.join(' ');
 
-      // フィルタ適用
-      const f = appSettings.filter;
+      const f = state.settings.filter;
       if (f !== 'all') {
         let matched = true;
         if (f === 'untouched') matched = rec.count === 0;
@@ -1797,14 +2212,18 @@
     }
 
     // =========================================================
-    // 4. Excel風 セル選択ロジック（単一・複数・範囲・単元選択）
+    // 4. Excel風 セル選択 & 右クリック/長押しクイック編集
     // =========================================================
     function handleCellClick(probNum, event) {
+      if (longPressTriggered) {
+        longPressTriggered = false;
+        return;
+      }
+
       const isCtrlOrMeta = event && (event.ctrlKey || event.metaKey);
       const isShift = event && event.shiftKey;
 
       if (isShift && lastAnchorProb !== null) {
-        // Shift+クリック：アンカーからクリック先までの問題番号を範囲選択
         const allNums = getAllProblemNumbers();
         const idxA = allNums.indexOf(lastAnchorProb);
         const idxB = allNums.indexOf(probNum);
@@ -1818,7 +2237,6 @@
           }
         }
       } else if (isCtrlOrMeta || isMultiSelectMode) {
-        // Ctrl/Cmd+クリック または 複数選択モードON：個別トグル選択
         if (selectedProbs.has(probNum)) {
           selectedProbs.delete(probNum);
         } else {
@@ -1826,7 +2244,6 @@
         }
         lastAnchorProb = probNum;
       } else {
-        // 通常クリック：単一選択（同じセルを1問だけ選択中に再タップしても安全に選択維持、解除はEsc/解除ボタン）
         selectedProbs.clear();
         selectedProbs.add(probNum);
         lastAnchorProb = probNum;
@@ -1836,12 +2253,154 @@
       updateActionBarUI();
     }
 
+    function handleCellContextMenu(probNum, event) {
+      event.preventDefault();
+      selectedProbs.clear();
+      selectedProbs.add(probNum);
+      lastAnchorProb = probNum;
+      refreshSelectionDOMOnly();
+      updateActionBarUI();
+      openQuickPopover(probNum, event.clientX, event.clientY);
+    }
+
+    function handleCellTouchStart(probNum, event) {
+      if (!event.touches || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      touchStartX = touch.clientX;
+      touchStartY = touch.clientY;
+      longPressTriggered = false;
+
+      clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(() => {
+        longPressTriggered = true;
+        selectedProbs.clear();
+        selectedProbs.add(probNum);
+        lastAnchorProb = probNum;
+        refreshSelectionDOMOnly();
+        updateActionBarUI();
+        openQuickPopover(probNum, touchStartX, touchStartY);
+      }, 480);
+    }
+
+    function handleCellTouchMove(event) {
+      if (!longPressTimer || !event.touches || event.touches.length !== 1) return;
+      const dx = Math.abs(event.touches[0].clientX - touchStartX);
+      const dy = Math.abs(event.touches[0].clientY - touchStartY);
+      if (dx > 10 || dy > 10) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+    }
+
+    function handleCellTouchEnd() {
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+    }
+
+    function openQuickPopover(probNum, clientX, clientY) {
+      qpActiveProb = probNum;
+      const rec = getRecord(probNum);
+      const meta = findProblemMeta(probNum);
+
+      document.getElementById('qpTitle').textContent = `問題 ${probNum} クイック編集`;
+      document.getElementById('qpChapter').textContent = meta
+        ? `${meta.section.shortName || meta.section.title} / ${meta.chapter.title}`
+        : '';
+      document.getElementById('qpCountInput').value = rec.count;
+      document.getElementById('qpMemoInput').value = rec.memo;
+
+      qpReviewState = rec.review;
+      renderQpReviewToggle();
+
+      const backdrop = document.getElementById('quickPopoverBackdrop');
+      const pop = document.getElementById('quickPopover');
+      backdrop.classList.remove('hidden');
+      pop.classList.remove('hidden');
+
+      // 画面外にはみ出さないよう表示座標を自動調整
+      const popW = 288;
+      const popH = 290;
+      const margin = 12;
+      let left = clientX + 10;
+      let top = clientY + 10;
+      if (left + popW > window.innerWidth - margin) {
+        left = Math.max(margin, window.innerWidth - popW - margin);
+      }
+      if (top + popH > window.innerHeight - margin) {
+        top = Math.max(margin, window.innerHeight - popH - margin);
+      }
+      pop.style.left = `${left}px`;
+      pop.style.top = `${top}px`;
+    }
+
+    function closeQuickPopover() {
+      qpActiveProb = null;
+      document.getElementById('quickPopoverBackdrop').classList.add('hidden');
+      document.getElementById('quickPopover').classList.add('hidden');
+    }
+
+    function qpStepCount(delta) {
+      const inp = document.getElementById('qpCountInput');
+      const cur = Math.max(0, parseInt(inp.value, 10) || 0);
+      inp.value = Math.max(0, cur + delta);
+    }
+
+    function qpToggleReview() {
+      qpReviewState = !qpReviewState;
+      renderQpReviewToggle();
+    }
+
+    function renderQpReviewToggle() {
+      const btn = document.getElementById('qpReviewToggle');
+      const knob = document.getElementById('qpReviewKnob');
+      if (qpReviewState) {
+        btn.className = 'relative inline-flex h-6 w-11 items-center rounded-full bg-orange-500 transition-colors';
+        knob.className = 'inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform translate-x-6';
+      } else {
+        btn.className = 'relative inline-flex h-6 w-11 items-center rounded-full bg-zinc-300 dark:bg-zinc-700 transition-colors';
+        knob.className = 'inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform translate-x-1';
+      }
+    }
+
+    function qpClearMemoField() {
+      document.getElementById('qpMemoInput').value = '';
+    }
+
+    function qpResetAllFields() {
+      document.getElementById('qpCountInput').value = 0;
+      qpReviewState = false;
+      renderQpReviewToggle();
+      document.getElementById('qpMemoInput').value = '';
+    }
+
+    function saveQuickPopover() {
+      if (qpActiveProb === null) return;
+      const prob = qpActiveProb;
+      const nextCount = Math.max(0, Math.floor(Number(document.getElementById('qpCountInput').value) || 0));
+      const nextMemo = document.getElementById('qpMemoInput').value.trim();
+
+      pushUndoSnapshot();
+      setRecordInternal(prob, {
+        count: nextCount,
+        review: qpReviewState,
+        memo: nextMemo
+      });
+
+      refreshAllCellsAndStats();
+      updateActionBarUI();
+      commitLocalChangeAndSync();
+      closeQuickPopover();
+      showToast(`問題 ${prob} を更新しました（${nextCount}回）`, true);
+    }
+
     /**
-     * 単元見出しクリック：単元内の全問題を選択状態にする（即座に書き換わらない安全設計）
+     * 単元見出しクリック：単元内の全問題を選択（データ変更は行わない安全設計）
      */
     function handleChapterHeaderClick(chapId, event) {
       let targetChap = null;
-      for (const sec of workbookConfig.sections) {
+      for (const sec of state.workbookConfig.sections) {
         for (const chap of sec.chapters) {
           if (chap.id === chapId) {
             targetChap = chap;
@@ -1921,7 +2480,7 @@
     }
 
     // =========================================================
-    // 5. 下部Excel風アクションバー UI更新 & アクション実行
+    // 5. 下部Excel風アクションバー UI更新 & 確実な0回リセット操作
     // =========================================================
     function updateActionBarUI() {
       const count = selectedProbs.size;
@@ -1954,7 +2513,6 @@
       btnUndoD.disabled = undoStack.length === 0;
       btnUndoM.disabled = undoStack.length === 0;
 
-      // 要復習ボタンのアクティブ見た目リセット
       btnReview.className = 'px-3 sm:px-3.5 py-2 rounded-xl border-2 border-orange-400 dark:border-orange-500 bg-orange-50 dark:bg-orange-950/50 hover:bg-orange-100 dark:hover:bg-orange-900/60 active:scale-[0.98] disabled:opacity-35 disabled:cursor-not-allowed text-orange-700 dark:text-orange-300 font-bold text-xs sm:text-sm flex items-center gap-1 transition-all';
 
       if (!hasSel) {
@@ -1995,7 +2553,6 @@
         const memoText = rec.memo && rec.memo.trim() ? ` ｜ 📝 ${rec.memo.trim()}` : '';
         subEl.textContent = `${chapText}${memoText}`;
       } else {
-        // 複数選択時
         const sorted = Array.from(selectedProbs).sort((a, b) => a - b);
         const allReview = sorted.every(p => getRecord(p).review);
 
@@ -2033,7 +2590,7 @@
 
       refreshAllCellsAndStats();
       updateActionBarUI();
-      scheduleCloudSave();
+      commitLocalChangeAndSync();
 
       if (selectedProbs.size === 1) {
         const p = Array.from(selectedProbs)[0];
@@ -2044,26 +2601,39 @@
     }
 
     /**
-     * アクション2：回数 -1（微調整）
+     * アクション2：回数 -1（1回→0回で初期状態へ確実にリセット）
      */
     function actionDecrementSelected() {
       if (selectedProbs.size === 0) return;
       const targets = Array.from(selectedProbs).filter(p => getRecord(p).count > 0);
       if (targets.length === 0) {
-        showToast('すでに0回です');
+        showToast('すでに0回（未着手）です');
         return;
       }
       pushUndoSnapshot();
 
       targets.forEach((prob) => {
         const rec = getRecord(prob);
-        setRecordInternal(prob, { ...rec, count: Math.max(0, rec.count - 1) });
+        const nextCount = Math.max(0, rec.count - 1);
+        // setRecordInternal 内で count===0 && !review && memo==='' なら完全 delete される
+        setRecordInternal(prob, {
+          count: nextCount,
+          review: rec.review,
+          memo: rec.memo
+        });
       });
 
       refreshAllCellsAndStats();
       updateActionBarUI();
-      scheduleCloudSave();
-      showToast(selectedProbs.size === 1 ? `問題 ${targets[0]} を -1回 しました` : `${targets.length}問を -1回 しました`, true);
+      commitLocalChangeAndSync();
+
+      if (selectedProbs.size === 1) {
+        const p = targets[0];
+        const after = getRecord(p).count;
+        showToast(after === 0 ? `問題 ${p} を0回（未着手）に戻しました` : `問題 ${p} を ${after}回 にしました`, true);
+      } else {
+        showToast(`${targets.length}問を -1回 しました`, true);
+      }
     }
 
     /**
@@ -2083,7 +2653,7 @@
 
       refreshAllCellsAndStats();
       updateActionBarUI();
-      scheduleCloudSave();
+      commitLocalChangeAndSync();
       showToast(
         shouldTurnOn
           ? (arr.length === 1 ? `問題 ${arr[0]} に「要復習」を設定しました` : `${arr.length}問に「要復習」を設定しました`)
@@ -2093,9 +2663,7 @@
     }
 
     /**
-     * アクション4：削除（選択セルの演習回数を0回、要復習をOFFにリセット）
-     * - 誤って大事なメモまで消えないよう、回数・要復習がある場合はメモを保護しつつリセット。
-     * - すでに回数0＆要復習OFFの単一セルにメモだけ残っている場合はメモも削除（Undoですぐ復元可能）。
+     * アクション4：削除（count=0、review=false に確実にリセット。メモがある場合は保護）
      */
     function actionDeleteSelected() {
       if (selectedProbs.size === 0) return;
@@ -2105,42 +2673,38 @@
         const r = getRecord(p);
         return r.count > 0 || r.review;
       });
-      const hasAnyMemo = arr.some(p => getRecord(p).memo.trim() !== '');
-
-      if (!hasAnyProgress && !hasAnyMemo) {
-        showToast('削除する記録がありません');
+      if (!hasAnyProgress) {
+        const hasMemoOnly = arr.some(p => getRecord(p).memo.trim() !== '');
+        showToast(hasMemoOnly ? '回数と要復習はすでに0です（メモの消去は右クリック/メモ編集から行えます）' : '削除する記録がありません');
         return;
       }
 
       pushUndoSnapshot();
 
-      if (hasAnyProgress) {
-        // 回数を0・要復習をOFFにリセット（メモは安全のため保持）
-        arr.forEach((prob) => {
-          const rec = getRecord(prob);
+      let protectedMemoCount = 0;
+      arr.forEach((prob) => {
+        const rec = getRecord(prob);
+        const trimmedMemo = rec.memo.trim();
+        if (trimmedMemo !== '') {
+          protectedMemoCount++;
           setRecordInternal(prob, { count: 0, review: false, memo: rec.memo });
-        });
-        refreshAllCellsAndStats();
-        updateActionBarUI();
-        scheduleCloudSave();
+        } else {
+          // メモがないセルは state.progress[id] を完全削除
+          delete state.progress[String(prob)];
+        }
+      });
 
-        const memoNote = hasAnyMemo ? '（メモは保護されました）' : '';
-        showToast(
-          arr.length === 1
-            ? `問題 ${arr[0]} の記録を削除しました${memoNote}`
-            : `${arr.length}問の記録を削除しました${memoNote}`,
-          true
-        );
-      } else {
-        // 回数0・要復習OFFでメモのみ残っている場合
-        arr.forEach((prob) => {
-          setRecordInternal(prob, { count: 0, review: false, memo: '' });
-        });
-        refreshAllCellsAndStats();
-        updateActionBarUI();
-        scheduleCloudSave();
-        showToast(arr.length === 1 ? `問題 ${arr[0]} のメモを削除しました` : `${arr.length}問のメモを削除しました`, true);
-      }
+      refreshAllCellsAndStats();
+      updateActionBarUI();
+      commitLocalChangeAndSync();
+
+      const memoNote = protectedMemoCount > 0 ? '（メモは保護されました）' : '';
+      showToast(
+        arr.length === 1
+          ? `問題 ${arr[0]} を初期状態（0回）にリセットしました${memoNote}`
+          : `${arr.length}問を初期状態（0回）にリセットしました${memoNote}`,
+        true
+      );
     }
 
     // =========================================================
@@ -2178,7 +2742,7 @@
         setRecordInternal(activeMemoProb, { ...rec, memo: newMemo });
         refreshAllCellsAndStats();
         updateActionBarUI();
-        scheduleCloudSave();
+        commitLocalChangeAndSync();
         showToast(`問題 ${activeMemoProb} のメモを保存しました`, true);
       }
       closeMemoModal();
@@ -2192,22 +2756,25 @@
         setRecordInternal(activeMemoProb, { ...rec, memo: '' });
         refreshAllCellsAndStats();
         updateActionBarUI();
-        scheduleCloudSave();
+        commitLocalChangeAndSync();
         showToast(`問題 ${activeMemoProb} のメモを消去しました`, true);
       }
       closeMemoModal();
     }
 
     // =========================================================
-    // 7. キーボードショートカット（Excel風ナビゲーション＆操作）
+    // 7. キーボードショートカット（Excel風操作）
     // =========================================================
     function setupKeyboardShortcuts() {
       window.addEventListener('keydown', (e) => {
         const activeTag = document.activeElement?.tagName;
         const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
 
-        // Esc：開いているモーダルを閉じるか、セル選択解除
         if (e.key === 'Escape') {
+          if (!document.getElementById('quickPopover').classList.contains('hidden')) {
+            closeQuickPopover();
+            return;
+          }
           if (!document.getElementById('memoModal').classList.contains('hidden')) {
             closeMemoModal();
             return;
@@ -2226,16 +2793,14 @@
           return;
         }
 
-        if (isTyping || isAnyModalOpen()) return;
+        if (isTyping || isAnyOverlayOpen()) return;
 
-        // Ctrl+Z / Cmd+Z：元に戻す
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
           e.preventDefault();
           undoLastAction();
           return;
         }
 
-        // 矢印キー：Excel風にセル選択を移動
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
           e.preventDefault();
           navigateSelectionByArrow(e.key, e.shiftKey);
@@ -2244,21 +2809,18 @@
 
         if (selectedProbs.size === 0) return;
 
-        // Enter：完了 (+1)
         if (e.key === 'Enter') {
           e.preventDefault();
           actionCompleteSelected();
           return;
         }
 
-        // R：要復習トグル
         if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) {
           e.preventDefault();
           actionToggleReviewSelected();
           return;
         }
 
-        // Delete / Backspace：削除
         if (e.key === 'Delete' || e.key === 'Backspace') {
           e.preventDefault();
           actionDeleteSelected();
@@ -2267,14 +2829,11 @@
       });
     }
 
-    function isAnyModalOpen() {
-      const ids = ['memoModal', 'syncModal', 'customizeModal', 'mergeConfirmModal'];
+    function isAnyOverlayOpen() {
+      const ids = ['quickPopover', 'memoModal', 'syncModal', 'customizeModal', 'mergeConfirmModal'];
       return ids.some(id => !document.getElementById(id).classList.contains('hidden'));
     }
 
-    /**
-     * 矢印キーでスプレッドシート上の問題セルを直感的に移動
-     */
     function navigateSelectionByArrow(key, isShift) {
       const allNums = getAllProblemNumbers();
       if (allNums.length === 0) return;
@@ -2298,7 +2857,6 @@
           nextProb = allNums[nextIdx];
         }
       } else {
-        // ArrowUp / ArrowDown：同じカラムテーブル内で同じ列位置の直近問題セルへ移動
         const currCell = document.getElementById(`cell_${lastAnchorProb}`);
         if (currCell) {
           const targetCol = parseInt(currCell.dataset.col, 10);
@@ -2315,7 +2873,6 @@
             if (nextRowIdx >= 0 && nextRowIdx < probRows.length) {
               const cellsInNextRow = Array.from(probRows[nextRowIdx].querySelectorAll('td.prob-cell'));
               if (cellsInNextRow.length > 0) {
-                // 同じ列位置、なければその行で最も近い列（末尾）を選択
                 const exact = cellsInNextRow.find(td => parseInt(td.dataset.col, 10) === targetCol);
                 const chosen = exact || cellsInNextRow[cellsInNextRow.length - 1];
                 nextProb = parseInt(chosen.dataset.prob, 10);
@@ -2326,9 +2883,7 @@
       }
 
       if (nextProb !== null) {
-        if (!isShift) {
-          selectedProbs.clear();
-        }
+        if (!isShift) selectedProbs.clear();
         selectedProbs.add(nextProb);
         lastAnchorProb = nextProb;
         refreshSelectionDOMOnly();
@@ -2344,32 +2899,32 @@
     // 8. フィルタ・単元率・テーマ切替
     // =========================================================
     function setFilter(val) {
-      appSettings.filter = val;
+      state.settings.filter = val;
       refreshAllCellsAndStats();
     }
 
     function toggleChapterRateDisplay() {
-      appSettings.showChapterRate = !appSettings.showChapterRate;
+      state.settings.showChapterRate = !state.settings.showChapterRate;
       updateChapterRateBtnUI();
       refreshAllCellsAndStats();
-      scheduleCloudSave();
+      commitLocalChangeAndSync();
     }
 
     function updateChapterRateBtnUI() {
       const chapBtn = document.getElementById('toggleChapRateBtn');
-      if (chapBtn) chapBtn.textContent = `単元率: ${appSettings.showChapterRate ? 'ON' : 'OFF'}`;
+      if (chapBtn) chapBtn.textContent = `単元率: ${state.settings.showChapterRate ? 'ON' : 'OFF'}`;
     }
 
     function toggleTheme() {
-      appSettings.darkMode = !appSettings.darkMode;
+      state.settings.darkMode = !state.settings.darkMode;
       applyThemeUI();
       updateActionBarUI();
-      scheduleCloudSave();
+      commitLocalChangeAndSync();
     }
 
     function applyThemeUI() {
       const root = document.documentElement;
-      if (appSettings.darkMode) {
+      if (state.settings.darkMode) {
         root.classList.add('dark');
         root.classList.remove('light');
       } else {
@@ -2393,13 +2948,13 @@
 
     function exportDataJson() {
       const payload = {
-        schemaVersion: 3,
+        schemaVersion: 4,
         exportedAt: new Date().toISOString(),
-        workbookConfig,
-        records,
+        workbookConfig: state.workbookConfig,
+        progress: state.progress,
         settings: {
-          showChapterRate: appSettings.showChapterRate,
-          darkMode: appSettings.darkMode
+          showChapterRate: state.settings.showChapterRate,
+          darkMode: state.settings.darkMode
         }
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -2423,27 +2978,23 @@
           const parsed = JSON.parse(e.target.result);
           pushUndoSnapshot();
           if (parsed.workbookConfig && Array.isArray(parsed.workbookConfig.sections)) {
-            workbookConfig = parsed.workbookConfig;
+            state.workbookConfig = parsed.workbookConfig;
           }
-          if (parsed.records && typeof parsed.records === 'object') {
-            records = normalizeRecords(parsed.records);
-          } else if (parsed.statusMap && typeof parsed.statusMap === 'object') {
-            records = normalizeRecords(parsed.statusMap);
-          }
+          state.progress = extractNormalizedProgress(parsed);
           if (parsed.settings && typeof parsed.settings === 'object') {
             if (typeof parsed.settings.showChapterRate === 'boolean') {
-              appSettings.showChapterRate = parsed.settings.showChapterRate;
+              state.settings.showChapterRate = parsed.settings.showChapterRate;
             }
             if (typeof parsed.settings.darkMode === 'boolean') {
-              appSettings.darkMode = parsed.settings.darkMode;
+              state.settings.darkMode = parsed.settings.darkMode;
             }
             applyThemeUI();
             updateChapterRateBtnUI();
           }
           renderSheet();
-          scheduleCloudSave();
+          commitLocalChangeAndSync();
           closeSyncModal();
-          showToast('JSONバックアップを復元しました（旧形式も自動変換済）', true);
+          showToast('JSONバックアップを復元しました', true);
         } catch (err) {
           showModalAuthError('JSONファイルの形式が正しくありません。');
         }
@@ -2464,10 +3015,10 @@
 
     function executeResetProgress() {
       pushUndoSnapshot();
-      records = {};
+      state.progress = {};
       refreshAllCellsAndStats();
       updateActionBarUI();
-      scheduleCloudSave();
+      commitLocalChangeAndSync();
       hideResetConfirm();
       closeSyncModal();
       showToast('全問題の進捗・要復習・メモを初期化しました', true);
@@ -2477,7 +3028,7 @@
     // 10. 単元構成カスタマイズモーダル
     // =========================================================
     function openCustomizeModal() {
-      editingWorkbookTemp = JSON.parse(JSON.stringify(workbookConfig));
+      editingWorkbookTemp = JSON.parse(JSON.stringify(state.workbookConfig));
       document.getElementById('editAppTitle').value = editingWorkbookTemp.title || '';
       renderSectionsEditor();
       document.getElementById('customizeModal').classList.remove('hidden');
@@ -2571,9 +3122,9 @@
 
     function saveCustomizedStructure() {
       editingWorkbookTemp.title = document.getElementById('editAppTitle').value.trim() || '問題集 進捗管理表';
-      workbookConfig = JSON.parse(JSON.stringify(editingWorkbookTemp));
+      state.workbookConfig = JSON.parse(JSON.stringify(editingWorkbookTemp));
       renderSheet();
-      scheduleCloudSave();
+      commitLocalChangeAndSync();
       closeCustomizeModal();
       showToast('問題集の構成を更新しました');
     }
@@ -2611,7 +3162,18 @@
       handleSignOut,
       resolveMergeChoice,
       connectCustomFirebaseConfig,
+      clearSavedFirebaseConfig,
       handleCellClick,
+      handleCellContextMenu,
+      handleCellTouchStart,
+      handleCellTouchMove,
+      handleCellTouchEnd,
+      closeQuickPopover,
+      qpStepCount,
+      qpToggleReview,
+      qpClearMemoField,
+      qpResetAllFields,
+      saveQuickPopover,
       handleChapterHeaderClick,
       clearSelection,
       toggleMultiSelectMode,
