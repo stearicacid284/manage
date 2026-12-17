@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MATH PROGRESS MONITOR // 数学問題集 進捗管理モニター</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Dynamic Base Color (HSL + HEX) */
+      --accent-hex: #10b981;
+      --accent-h: 160;
+      --accent-s: 84%;
+      --accent-l: 39%;
+
+      /* Light Mode Surface Tokens */
+      --bg-page: #f1f5f9;
+      --bg-surface: #ffffff;
+      --bg-surface-2: #f8fafc;
+      --bg-header-band: #334155;
+      --bg-sub-band: #e2e8f0;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border-main: #cbd5e1;
+      --border-grid: #e2e8f0;
+      --dock-bg: rgba(255, 255, 255, 0.94);
+      --tooltip-bg: rgba(15, 23, 42, 0.96);
+      --tooltip-text: #f8fafc;
+      --cell-empty-bg: #f8fafc;
+
+      /* Heatmap Dynamic Variables (Updated via JS) */
+      --hm-0-bg: #ffffff;
+      --hm-0-fg: #334155;
+      --hm-1-bg: hsl(160, 75%, 86%);
+      --hm-1-fg: #064e3b;
+      --hm-2-bg: hsl(160, 72%, 66%);
+      --hm-2-fg: #022c22;
+      --hm-3-bg: hsl(160, 76%, 44%);
+      --hm-3-fg: #ffffff;
+      --hm-4-bg: hsl(160, 82%, 28%);
+      --hm-4-fg: #ffffff;
+      --hm-glow: none;
+    }
+
+    html[data-theme="dark"] {
+      --bg-page: #070b13;
+      --bg-surface: #0f1623;
+      --bg-surface-2: #151f32;
+      --bg-header-band: #1e293b;
+      --bg-sub-band: #162033;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --border-main: #253248;
+      --border-grid: #1e293b;
+      --dock-bg: rgba(11, 17, 29, 0.94);
+      --tooltip-bg: rgba(7, 11, 19, 0.97);
+      --tooltip-text: #f8fafc;
+      --cell-empty-bg: #0b111d;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      min-height: 100vh;
+      padding-bottom: 84px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    html[data-theme="dark"] body {
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .surface-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-main);
+    }
+
+    .surface-sub {
+      background-color: var(--bg-surface-2);
+      border: 1px solid var(--border-grid);
+    }
+
+    .accent-bg {
+      background-color: var(--accent-hex);
+    }
+    .accent-text {
+      color: var(--accent-hex);
+    }
+    .accent-border {
+      border-color: var(--accent-hex);
+    }
+
+    /* Spreadsheet 10-column Grid */
+    .sheet-grid {
+      display: grid;
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+      border-left: 1px solid var(--border-grid);
+      border-top: 1px solid var(--border-grid);
+    }
+
+    .sheet-cell {
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+      border-right: 1px solid var(--border-grid);
+      border-bottom: 1px solid var(--border-grid);
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: pointer;
+      transition: filter 0.1s ease, transform 0.08s ease;
+    }
+
+    @media (max-width: 480px) {
+      .sheet-cell {
+        height: 32px;
+        font-size: 11px;
+      }
+    }
+
+    .sheet-cell:hover {
+      filter: brightness(0.95);
+      z-index: 5;
+    }
+
+    html[data-theme="dark"] .sheet-cell:hover {
+      filter: brightness(1.18);
+    }
+
+    .sheet-cell.filler {
+      background-color: var(--cell-empty-bg);
+      cursor: default;
+      pointer-events: none;
+    }
+
+    /* Heatmap Levels */
+    .hm-0 { background-color: var(--hm-0-bg); color: var(--hm-0-fg); }
+    .hm-1 { background-color: var(--hm-1-bg); color: var(--hm-1-fg); }
+    .hm-2 { background-color: var(--hm-2-bg); color: var(--hm-2-fg); }
+    .hm-3 { background-color: var(--hm-3-bg); color: var(--hm-3-fg); }
+    .hm-4 { background-color: var(--hm-4-bg); color: var(--hm-4-fg); box-shadow: var(--hm-glow); }
+
+    /* Review Flag (Inner Orange Border) */
+    .sheet-cell.flag-review::after {
+      content: '';
+      position: absolute;
+      inset: 1px;
+      border: 2px solid #f97316;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    /* Memo Dot (Top-Right 5px) */
+    .sheet-cell.flag-memo::before {
+      content: '';
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 5px;
+      height: 5px;
+      border-radius: 999px;
+      background-color: #2563eb;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8);
+      pointer-events: none;
+      z-index: 7;
+    }
+
+    html[data-theme="dark"] .sheet-cell.flag-memo::before {
+      background-color: #38bdf8;
+      box-shadow: 0 0 4px #38bdf8;
+    }
+
+    /* Excel-like Selection Ring */
+    .sheet-cell.selected {
+      outline: 2px solid #0ea5e9;
+      outline-offset: -2px;
+      z-index: 15;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85), 0 0 8px rgba(14, 165, 233, 0.45);
+    }
+
+    html[data-theme="dark"] .sheet-cell.selected {
+      outline: 2px solid #ffffff;
+      box-shadow: 0 0 10px var(--accent-hex);
+    }
+
+    /* Dimmed when filtered out */
+    .sheet-cell.filtered-out {
+      opacity: 0.18;
+    }
+
+    /* Chapter Header Bar */
+    .chapter-bar {
+      background-color: var(--bg-header-band);
+      color: #f8fafc;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    .chapter-bar:hover {
+      opacity: 0.92;
+    }
+
+    /* Marquee Drag Box */
+    #marquee-box {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      background: rgba(14, 165, 233, 0.14);
+      border: 1.5px solid #0ea5e9;
+      display: none;
+    }
+
+    /* Bottom Dock */
+    #bottom-dock {
+      background-color: var(--dock-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-main);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; }
+
+    /* Date picker dark mode icon */
+    html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(1) opacity(0.8);
+    }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- Marquee Selection Overlay -->
+  <div id="marquee-box"></div>
+
+  <!-- Hover HUD Tooltip -->
+  <div id="cell-tooltip" class="fixed z-50 pointer-events-none hidden max-w-xs px-3 py-2 rounded-lg shadow-xl text-xs" style="background: var(--tooltip-bg); color: var(--tooltip-text); border: 1px solid rgba(148,163,184,0.25);">
+    <div class="flex items-center justify-between gap-3 mb-1">
+      <span id="tt-code" class="font-mono-num font-bold accent-text">CH1 #1</span>
+      <span id="tt-count" class="font-mono-num px-1.5 py-0.5 rounded bg-slate-800 text-slate-100 text-[11px]">0回</span>
+    </div>
+    <div id="tt-theme" class="font-semibold leading-snug mb-1">テーマ名</div>
+    <div id="tt-meta" class="text-[11px] text-slate-400 font-mono-num flex items-center justify-between gap-2">
+      <span id="tt-last">最終: ---</span>
+      <span id="tt-review" class="text-orange-400 font-semibold hidden">● 要復習</span>
+    </div>
+    <div id="tt-memo" class="mt-1.5 pt-1.5 border-t border-slate-700/80 text-[11px] text-sky-300 hidden break-words"></div>
+  </div>
+
+  <!-- Chart Tooltip -->
+  <div id="chart-tooltip" class="fixed z-50 pointer-events-none hidden px-3 py-2 rounded-lg shadow-xl text-xs font-mono-num" style="background: var(--tooltip-bg); color: var(--tooltip-text); border: 1px solid rgba(148,163,184,0.3);"></div>
+
+  <!-- ==================== TOP COMPACT HUD HEADER ==================== -->
+  <header class="sticky top-0 z-40 surface-card border-x-0 border-t-0 shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-3 py-2 space-y-2">
+
+      <!-- Row 1: Title, Tabs, Color, Theme Toggle, Data -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <!-- Brand & Live Stats -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm text-white shadow-sm accent-bg font-mono-num">
+            数
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-sm font-bold tracking-tight leading-none">MATH PROGRESS MONITOR</h1>
+              <span class="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono-num px-1.5 py-0.5 rounded-full surface-sub" style="color: var(--text-muted);">
+                <span class="w-1.5 h-1.5 rounded-full accent-bg"></span>
+                <span id="save-status">自動保存済み</span>
+              </span>
+            </div>
+            <div class="text-[11px] font-mono-num mt-0.5 flex flex-wrap items-center gap-x-2" style="color: var(--text-secondary);">
+              <span>全209項目</span>
+              <span>・累計<strong id="hdr-total-solves" class="mx-0.5">0</strong>回</span>
+              <span>・完了<strong id="hdr-completed" class="mx-0.5">0</strong>問</span>
+              <span>・要復習<strong id="hdr-review" class="mx-0.5 text-orange-500">0</strong>問</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- View Switcher -->
+        <div class="flex items-center p-0.5 rounded-lg surface-sub text-xs font-semibold">
+          <button id="tab-matrix" class="px-3 py-1 rounded-md text-white accent-bg transition-all">マトリクス</button>
+          <button id="tab-analytics" class="px-3 py-1 rounded-md transition-all" style="color: var(--text-secondary);">グラフ分析</button>
+        </div>
+
+        <!-- Right Controls: Color Swatches, Theme Toggle, Data -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <!-- Base Color Swatches -->
+          <div class="hidden md:flex items-center gap-1 px-2 py-1 rounded-lg surface-sub">
+            <button class="color-swatch w-4 h-4 rounded-full border border-black/15 hover:scale-110 transition-transform" data-color="#10b981" style="background:#10b981" title="エメラルド"></button>
+            <button class="color-swatch w-4 h-4 rounded-full border border-black/15 hover:scale-110 transition-transform" data-color="#06b6d4" style="background:#06b6d4" title="サイバーシアン"></button>
+            <button class="color-swatch w-4 h-4 rounded-full border border-black/15 hover:scale-110 transition-transform" data-color="#3b82f6" style="background:#3b82f6" title="コバルトブルー"></button>
+            <button class="color-swatch w-4 h-4 rounded-full border border-black/15 hover:scale-110 transition-transform" data-color="#8b5cf6" style="background:#8b5cf6" title="バイオレット"></button>
+            <button class="color-swatch w-4 h-4 rounded-full border border-black/15 hover:scale-110 transition-transform" data-color="#f59e0b" style="background:#f59e0b" title="アンバー"></button>
+            <button class="color-swatch w-4 h-4 rounded-full border border-black/15 hover:scale-110 transition-transform" data-color="#f43f5e" style="background:#f43f5e" title="クリムゾン"></button>
+            <label class="relative w-4 h-4 rounded-full overflow-hidden border border-slate-400 cursor-pointer hover:scale-110 transition-transform" title="カスタムカラー">
+              <input type="color" id="header-color-picker" class="absolute -inset-2 w-8 h-8 cursor-pointer" value="#10b981" />
+            </label>
+          </div>
+
+          <!-- Light / Dark Mode Toggle -->
+          <button id="btn-theme-toggle" class="px-2.5 py-1.5 rounded-lg surface-sub text-xs font-semibold flex items-center gap-1.5 hover:opacity-85 transition-opacity" title="ライト／ダークモード切替">
+            <svg id="icon-moon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            <svg id="icon-sun" class="w-3.5 h-3.5 hidden text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <span id="theme-label" class="font-mono-num text-[11px]">DARK</span>
+          </button>
+
+          <!-- Data / Settings Button -->
+          <button id="btn-open-settings" class="px-2.5 py-1.5 rounded-lg surface-sub text-xs font-semibold flex items-center gap-1 hover:opacity-85 transition-opacity" title="設定・データ管理">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <span class="hidden sm:inline">管理</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Legend & Quick Controls -->
+      <div id="matrix-controls-bar" class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t" style="border-color: var(--border-grid);">
+        <!-- Heatmap & Flag Legend -->
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]" style="color: var(--text-secondary);">
+          <div class="flex items-center gap-1 font-mono-num">
+            <span>回数:</span>
+            <span class="w-4 h-4 rounded-sm border hm-0 inline-flex items-center justify-center text-[10px]" style="border-color: var(--border-main);">0</span>
+            <span class="w-4 h-4 rounded-sm hm-1 inline-flex items-center justify-center text-[10px]">1</span>
+            <span class="w-4 h-4 rounded-sm hm-2 inline-flex items-center justify-center text-[10px]">2</span>
+            <span class="w-4 h-4 rounded-sm hm-3 inline-flex items-center justify-center text-[10px]">3</span>
+            <span class="w-5 h-4 rounded-sm hm-4 inline-flex items-center justify-center text-[10px]">4+</span>
+          </div>
+          <span class="inline-flex items-center gap-1">
+            <span class="w-3.5 h-3.5 rounded-sm border-2 border-orange-500 inline-block"></span>
+            要復習(<span id="legend-review-count">0</span>)
+          </span>
+          <span class="inline-flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-blue-600 inline-block"></span>
+            メモあり
+          </span>
+        </div>
+
+        <!-- Toggles & Filter -->
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <button id="btn-multi-toggle" class="px-2.5 py-1 rounded-md surface-sub font-medium flex items-center gap-1.5 transition-all">
+            <span id="dot-multi" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span>複数選択: <strong id="lbl-multi">OFF</strong></span>
+          </button>
+
+          <button id="btn-rate-toggle" class="px-2.5 py-1 rounded-md surface-sub font-medium transition-all">
+            単元率: <strong id="lbl-rate">ON</strong>
+          </button>
+
+          <select id="filter-select" class="px-2 py-1 rounded-md surface-sub font-medium focus:outline-none cursor-pointer" style="color: var(--text-primary);">
+            <option value="all">フィルタ: すべて</option>
+            <option value="untouched">未着手のみ</option>
+            <option value="done">1回以上のみ</option>
+            <option value="review">要復習のみ</option>
+            <option value="memo">メモありのみ</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Row 3: Overall & Chapter Progress Strip -->
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1.5 border-t text-xs" style="border-color: var(--border-grid);">
+        <!-- Overall -->
+        <div class="flex items-center gap-2 min-w-[180px] flex-1 max-w-xs">
+          <span class="font-bold whitespace-nowrap">全体</span>
+          <div class="flex-1 h-2 rounded-full overflow-hidden" style="background: var(--border-grid);">
+            <div id="overall-bar" class="h-full accent-bg transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <span id="overall-pct" class="font-mono-num font-bold w-12 text-right">0.0%</span>
+        </div>
+
+        <!-- Compact Chapter Mini Gauges -->
+        <div id="chapter-mini-strip" class="flex flex-wrap items-center gap-x-3 gap-y-1 flex-1 text-[11px] font-mono-num">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="max-w-[1600px] mx-auto px-2.5 sm:px-3 pt-3">
+
+    <!-- VIEW 1: HIGH-DENSITY 2-COLUMN MATRIX -->
+    <section id="view-matrix">
+      <div class="grid grid-cols-1 min-[960px]:grid-cols-2 gap-3 items-start">
+        <!-- Left Column: Chapters 1 - 4 (115 problems) -->
+        <div id="matrix-col-left" class="space-y-2.5"></div>
+        <!-- Right Column: Chapters 5 - 8 (94 items) -->
+        <div id="matrix-col-right" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: ANALYTICS DASHBOARD -->
+    <section id="view-analytics" class="hidden space-y-3">
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div class="surface-card rounded-xl p-3.5">
+          <div class="text-[11px] font-mono-num" style="color: var(--text-muted);">累計演習回数</div>
+          <div class="flex items-baseline gap-1.5 mt-1">
+            <span id="an-total-solves" class="text-2xl font-bold font-mono-num">0</span>
+            <span class="text-xs" style="color: var(--text-secondary);">回</span>
+            <span id="an-avg-rounds" class="ml-auto text-xs font-mono-num" style="color: var(--text-muted);">平均 0.00周</span>
+          </div>
+        </div>
+        <div class="surface-card rounded-xl p-3.5">
+          <div class="text-[11px] font-mono-num" style="color: var(--text-muted);">完了問題数 (1回+)</div>
+          <div class="flex items-baseline gap-1.5 mt-1">
+            <span id="an-completed" class="text-2xl font-bold font-mono-num accent-text">0</span>
+            <span class="text-xs font-mono-num" style="color: var(--text-muted);">/ 209</span>
+            <span id="an-pct" class="ml-auto text-sm font-bold font-mono-num accent-text">0.0%</span>
+          </div>
+        </div>
+        <div class="surface-card rounded-xl p-3.5">
+          <div class="text-[11px] font-mono-num" style="color: var(--text-muted);">今日の演習数</div>
+          <div class="flex items-baseline gap-1.5 mt-1">
+            <span id="an-today-solves" class="text-2xl font-bold font-mono-num">0</span>
+            <span class="text-xs" style="color: var(--text-secondary);">回</span>
+            <span id="an-today-new" class="ml-auto text-xs font-mono-num accent-text">+0 新規完了</span>
+          </div>
+        </div>
+        <div class="surface-card rounded-xl p-3.5">
+          <div class="text-[11px] font-mono-num" style="color: var(--text-muted);">連続学習日数</div>
+          <div class="flex items-baseline gap-1.5 mt-1">
+            <span id="an-streak" class="text-2xl font-bold font-mono-num">0</span>
+            <span class="text-xs" style="color: var(--text-secondary);">日連続</span>
+            <span id="an-best-streak" class="ml-auto text-xs font-mono-num" style="color: var(--text-muted);">最長 0日</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daily Chart -->
+      <div class="surface-card rounded-xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold">日別 進捗＆新規完了数グラフ</h2>
+            <p class="text-[11px]" style="color: var(--text-muted);">棒グラフ：1日の総演習回数 ／ 折れ線：その日に初めて完了した問題数</p>
+          </div>
+          <div class="flex items-center p-0.5 rounded-lg surface-sub text-xs font-mono-num">
+            <button class="range-btn px-2.5 py-1 rounded-md" data-range="7">7日間</button>
+            <button class="range-btn px-2.5 py-1 rounded-md" data-range="14">14日間</button>
+            <button class="range-btn px-2.5 py-1 rounded-md" data-range="30">30日間</button>
+            <button class="range-btn px-2.5 py-1 rounded-md" data-range="all">全期間</button>
+          </div>
+        </div>
+        <div id="chart-daily" class="w-full h-60"></div>
+      </div>
+
+      <!-- Cumulative Chart & Chapter Breakdown -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div class="surface-card rounded-xl p-4">
+          <h2 class="text-sm font-bold mb-1">累計完了数・累計演習数の推移</h2>
+          <p class="text-[11px] mb-3" style="color: var(--text-muted);">全209項目に対する累計完了数の到達曲線</p>
+          <div id="chart-cumulative" class="w-full h-56"></div>
+        </div>
+
+        <div class="surface-card rounded-xl p-4">
+          <h2 class="text-sm font-bold mb-1">章別ステータス分析</h2>
+          <p class="text-[11px] mb-3" style="color: var(--text-muted);">達成率・平均周回数・要復習数の比較</p>
+          <div id="analytics-chapters" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- Recent Logs History -->
+      <div class="surface-card rounded-xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold">直近の学習ログ履歴</h2>
+          <span class="text-[11px] font-mono-num" style="color: var(--text-muted);">タグの × で個別削除可能</span>
+        </div>
+        <div id="recent-logs-list" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== FIXED BOTTOM COMMAND DOCK ==================== -->
+  <div id="bottom-dock" class="fixed bottom-0 left-0 right-0 z-40 px-3 py-2 shadow-lg">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Selection Info -->
+      <div class="flex items-center gap-2.5 min-w-0 flex-1">
+        <div id="dock-badge" class="w-8 h-8 rounded-lg surface-sub flex items-center justify-center font-mono-num font-bold text-xs shrink-0">
+          --
+        </div>
+        <div class="min-w-0">
+          <div id="dock-title" class="text-xs sm:text-sm font-bold truncate">セルを選択してください</div>
+          <div id="dock-sub" class="text-[11px] truncate" style="color: var(--text-muted);">問題番号をクリック・ドラッグ、または章バーで一括選択</div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <input type="date" id="dock-date" class="px-2 py-1.5 rounded-lg surface-sub text-xs font-mono-num focus:outline-none" style="color: var(--text-primary);" title="記録する日付" />
+
+        <button id="btn-add" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white accent-bg hover:opacity-90 active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none" disabled>
+          ✓ 完了 (+1)
+        </button>
+
+        <button id="btn-sub" class="px-2.5 py-1.5 rounded-lg surface-sub text-xs font-bold font-mono-num hover:opacity-80 active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none" disabled>
+          -1
+        </button>
+
+        <button id="btn-review" class="px-2.5 py-1.5 rounded-lg surface-sub text-xs font-semibold text-orange-500 border-orange-400/50 hover:opacity-85 active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none" disabled>
+          要復習
+        </button>
+
+        <button id="btn-memo" class="px-2.5 py-1.5 rounded-lg surface-sub text-xs font-semibold hover:opacity-85 active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none" disabled>
+          メモ
+        </button>
+
+        <button id="btn-undo" class="px-2.5 py-1.5 rounded-lg surface-sub text-xs font-medium hover:opacity-85 active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none" title="元に戻す (Ctrl+Z)" disabled>
+          ↩ 元に戻す
+        </button>
+
+        <button id="btn-clear" class="px-2.5 py-1.5 rounded-lg surface-sub text-xs font-medium hover:opacity-85 active:scale-95 transition-all disabled:opacity-40 disabled:pointer-events-none" title="選択解除 (Esc)" disabled>
+          解除
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MEMO MODAL ==================== -->
+  <div id="memo-modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden flex items-center justify-center p-4">
+    <div class="surface-card rounded-xl max-w-md w-full p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="memo-modal-title" class="text-sm font-bold">メモ編集</h3>
+        <button id="btn-memo-close" class="p-1 rounded hover:opacity-70">✕</button>
+      </div>
+      <textarea id="memo-textarea" rows="4" placeholder="解法ポイントや間違えた原因などを記録..." class="w-full p-2.5 rounded-lg surface-sub text-xs focus:outline-none resize-none" style="color: var(--text-primary);"></textarea>
+      <div class="flex justify-end gap-2">
+        <button id="btn-memo-clear" class="px-3 py-1.5 rounded-lg surface-sub text-xs text-rose-500 font-medium">メモ消去</button>
+        <button id="btn-memo-save" class="px-4 py-1.5 rounded-lg text-xs font-bold text-white accent-bg">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SETTINGS & DATA MODAL ==================== -->
+  <div id="settings-modal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden flex items-center justify-center p-4">
+    <div class="surface-card rounded-xl max-w-md w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-2.5" style="border-color: var(--border-grid);">
+        <h2 class="text-sm font-bold font-mono-num">SETTINGS & DATA</h2>
+        <button id="btn-settings-close" class="p-1 rounded hover:opacity-70">✕</button>
+      </div>
+
+      <!-- Color Picker for Mobile/All -->
+      <div class="space-y-2">
+        <div class="text-xs font-semibold" style="color: var(--text-secondary);">ベースカラー</div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button class="color-swatch w-6 h-6 rounded-full border border-black/15" data-color="#10b981" style="background:#10b981"></button>
+          <button class="color-swatch w-6 h-6 rounded-full border border-black/15" data-color="#06b6d4" style="background:#06b6d4"></button>
+          <button class="color-swatch w-6 h-6 rounded-full border border-black/15" data-color="#3b82f6" style="background:#3b82f6"></button>
+          <button class="color-swatch w-6 h-6 rounded-full border border-black/15" data-color="#8b5cf6" style="background:#8b5cf6"></button>
+          <button class="color-swatch w-6 h-6 rounded-full border border-black/15" data-color="#f59e0b" style="background:#f59e0b"></button>
+          <button class="color-swatch w-6 h-6 rounded-full border border-black/15" data-color="#f43f5e" style="background:#f43f5e"></button>
+          <input type="color" id="modal-color-picker" class="w-7 h-7 rounded cursor-pointer bg-transparent border-0" value="#10b981" />
+        </div>
+      </div>
+
+      <!-- Data Actions -->
+      <div class="space-y-2 pt-2 border-t" style="border-color: var(--border-grid);">
+        <div class="text-xs font-semibold" style="color: var(--text-secondary);">データ管理 (JSON)</div>
+        <button id="btn-export" class="w-full py-2 px-3 rounded-lg surface-sub text-xs font-semibold hover:opacity-85 text-left flex items-center justify-between">
+          <span>JSONファイルでバックアップ (エクスポート)</span>
+          <span class="font-mono-num accent-text">↓</span>
+        </button>
+        <label class="w-full py-2 px-3 rounded-lg surface-sub text-xs font-semibold hover:opacity-85 flex items-center justify-between cursor-pointer">
+          <span>JSONファイルから復元 (インポート)</span>
+          <span class="font-mono-num accent-text">↑</span>
+          <input type="file" id="input-import" accept=".json" class="hidden" />
+        </label>
+        <button id="btn-demo-data" class="w-full py-2 px-3 rounded-lg surface-sub text-xs font-semibold hover:opacity-85 text-left flex items-center justify-between">
+          <span>サンプルデモデータを投入（動作確認用）</span>
+          <span class="font-mono-num text-amber-500">★</span>
+        </button>
+        <button id="btn-reset-data" class="w-full py-2 px-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs font-semibold hover:bg-rose-500/20 text-left">
+          全データを初期化
+        </button>
+      </div>
+
+      <!-- Shortcuts -->
+      <div class="p-3 rounded-lg surface-sub text-[11px] space-y-1" style="color: var(--text-secondary);">
+        <div class="font-bold mb-1">キーボードショートカット</div>
+        <div class="flex justify-between"><span>ドラッグ / Shift+クリック</span><span class="font-mono-num">範囲選択</span></div>
+        <div class="flex justify-between"><span>Ctrl(Cmd)+クリック</span><span class="font-mono-num">個別追加/解除</span></div>
+        <div class="flex justify-between"><span>Enter / +</span><span class="font-mono-num">選択セルに +1</span></div>
+        <div class="flex justify-between"><span>-</span><span class="font-mono-num">選択セルを -1</span></div>
+        <div class="flex justify-between"><span>Ctrl(Cmd)+Z</span><span class="font-mono-num">元に戻す (Undo)</span></div>
+        <div class="flex justify-between"><span>Esc</span><span class="font-mono-num">選択解除</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRM MODAL (No window.confirm) ==================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs hidden flex items-center justify-center p-4">
+    <div class="surface-card rounded-xl max-w-sm w-full p-4 space-y-3 shadow-2xl">
+      <h3 id="confirm-title" class="text-sm font-bold">確認</h3>
+      <p id="confirm-msg" class="text-xs leading-relaxed" style="color: var(--text-secondary);"></p>
+      <div class="flex justify-end gap-2">
+        <button id="btn-confirm-cancel" class="px-3 py-1.5 rounded-lg surface-sub text-xs font-medium">キャンセル</button>
+        <button id="btn-confirm-ok" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-rose-600 hover:bg-rose-500">実行する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-16 right-4 z-50 px-3 py-1.5 rounded-lg shadow-lg text-xs font-semibold text-white accent-bg transition-all duration-200 opacity-0 -translate-y-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. MASTER DATA: 全8章・209項目（完全収録）
+    // =========================================================================
+    const CHAPTERS_DATA = [
+      {
+        chapter: 1, title: '2次関数・数と式', page: 9, col: 'left',
+        items: [
+          [1, '文字定数入り2次関数の最大最小'], [2, '文字定数入り2次関数の最大最小'],
+          [3, '不等式の成立条件'], [4, '不等式の成立条件'], [5, '不等式の成立条件'], [6, '不等式の成立条件'],
+          [7, '不等式の成立条件，同次式'], [8, '2変数関数の最大最小'], [9, '2変数関数の最大最小'], [10, '2変数関数の最大最小'],
+          [11, '連立方程式の解の存在'], [12, '2次方程式の解の配置'], [13, '2次方程式の解の配置'], [14, '2次方程式の解の配置'],
+          [15, '方程式の解の条件'], [16, '共通解'], [17, '全称と存在'], [18, '絶対値入り不等式'],
+          [19, '比例式'], [20, '条件の等式化'], [21, '不等式の証明'], [22, '等式・不等式の証明'],
+          [23, '不等式の証明'], [24, '多項式の除法'], [25, '3次方程式の解と係数の関係'],
+          [26, '3次方程式の解の条件'], [27, '3次方程式の解の条件'], [28, '4次方程式の解の条件'],
+          [29, '相反方程式'], [30, 'ωの性質'], [31, '関数方程式'], [32, '関数方程式']
+        ]
+      },
+      {
+        chapter: 2, title: '微分・積分', page: 75, col: 'left',
+        items: [
+          [1, '3次関数の極値'], [2, '極値に関する条件'], [3, '極大値と極小値の和'], [4, '極大値と極小値の差'],
+          [5, '図形量の最大最小'], [6, '文字定数入り3次関数の最大最小'], [7, '文字定数入り3次関数の最大最小'],
+          [8, '対称式で表された関数'], [9, '3次方程式の解の条件'], [10, '存在条件の利用'],
+          [11, '接線の本数'], [12, '接線の本数'], [13, '2曲線が接する'], [14, '不等式の成立条件'],
+          [15, '放物線で囲まれた面積'], [16, '共通接線'], [17, '3次関数のグラフと接線'], [18, '複接線'],
+          [19, '面積の最大最小'], [20, '面積の最大最小'], [21, '面積の最大最小'], [22, '面積の和の最小値'],
+          [23, '面積が等しくなる条件'], [24, '積分方程式'], [25, '積分方程式'], [26, '積分方程式'],
+          [27, '積分方程式'], [28, '積分方程式'], [29, '定積分で表された関数'], [30, '定積分で表された関数'], [31, '定積分で表された関数']
+        ]
+      },
+      {
+        chapter: 3, title: '図形と方程式', page: 131, col: 'left',
+        items: [
+          [1, '折れ線の長さの最小値'], [2, '折れ線の長さの最小値'], [3, '図形に関する存在条件'], [4, '円と直線の位置関係'],
+          [5, '2円の交点を通る図形'], [6, '2円の位置関係，共通接線'], [7, '図形量の最大最小'],
+          [8, '中点の軌跡'], [9, '中点の軌跡'], [10, '交点の軌跡'], [11, '反転'],
+          [12, '領域と最大最小'], [13, '領域と最大最小'], [14, '領域と最大最小'], [15, '内接円の方程式'],
+          [16, '直線の通過領域'], [17, '線分の通過領域'], [18, '必要条件・十分条件'],
+          [19, '図形量の最大最小'], [20, '図形量の最大最小'], [21, '極と極線']
+        ]
+      },
+      {
+        chapter: 4, title: 'ベクトル・図形', page: 185, col: 'left',
+        items: [
+          [1, '交点の位置ベクトル'], [2, '交点の位置ベクトル'], [3, '重心，図形量の最大最小'], [4, '条件から点の位置を読み取る'],
+          [5, '点の存在範囲'], [6, '点の存在範囲'], [7, '平面ベクトルと内積'], [8, '外心を始点とするベクトル'],
+          [9, '内心・外心の位置ベクトル'], [10, '円のベクトル方程式'], [11, '円のベクトル方程式，内積の最大最小'],
+          [12, '直線と平面の交点'], [13, '共線条件・共面条件'], [14, '空間ベクトルと内積'], [15, '四面体の体積'],
+          [16, '2直線の最短距離'], [17, '四面体の体積'], [18, '折れ線の長さの最小値'], [19, '球面の方程式'],
+          [20, '平面上の点との距離の最小値'], [21, '内接四角形'], [22, '内接四角形'], [23, '円に内接する六角形'],
+          [24, '円と直線・三角形'], [25, '平面図形'], [26, '平面図形'], [27, '円に内接する三角形'],
+          [28, '中点の存在範囲'], [29, '空間図形'], [30, '空間図形'], [31, '等面四面体']
+        ]
+      },
+      {
+        chapter: 5, title: '場合の数・確率', page: 253, col: 'right',
+        items: [
+          [1, '隣り合う・隣り合わない順列'], [2, '隣り合う・隣り合わない順列'], [3, '4桁の整数を作る'], [4, '4桁の整数を作る'],
+          [5, '三角形を作る'], [6, '最短経路数'], [7, '円順列・数珠順列'], [8, '数珠順列'],
+          [9, '区別のないものの組分け'], [10, '区別のあるものの組分け'], [11, '区別のあるものの組分け'],
+          [12, '方程式・不等式を満たす整数'], [13, '確率の基本'], [14, '「かつ」「または」の確率'],
+          [15, '最大値の確率'], [16, '最大値・最小値の確率'], [17, '反復試行の確率'], [18, '反復試行の確率'],
+          [19, '積が〜の倍数となる確率'], [20, '確率漸化式'], [21, '確率漸化式'], [22, '確率漸化式'], [23, '確率漸化式'],
+          [24, '場合の数漸化式'], [25, '場合の数漸化式'], [26, '確率の最大値'], [27, '条件付き確率'],
+          [28, '確率の積の法則，期待値'], [29, '確率の和']
+        ]
+      },
+      {
+        chapter: 6, title: '数列・整数', page: 315, col: 'right',
+        items: [
+          [1, '等差数列・等比数列'], [2, '等差数列・等比数列'], [3, '数列の和'], [4, '2数の積の総和'], [5, '階差数列'],
+          [6, '群数列'], [7, '群数列'], [8, '群数列'], [9, '格子点の個数'], [10, '格子点の個数'],
+          [11, '2項間漸化式（基本）'], [12, '2項間漸化式（応用）'], [13, '3項間漸化式'], [14, '連立漸化式'],
+          [15, 'その他の漸化式'], [16, '図形と漸化式'], [17, '漸化式と帰納法'], [18, '漸化式と帰納法'],
+          [19, '3項間漸化式の作成'], [20, '約数の個数と総和'], [21, '末尾に並ぶ0の個数'],
+          [22, '方程式の整数解'], [23, '方程式の整数解'], [24, '方程式の整数解'], [25, 'ユークリッドの互除法'],
+          [26, '1次不定方程式'], [27, '平方数の性質'], [28, '余りの周期性'], [29, '倍数であることの証明'],
+          [30, '倍数であることの証明'], [31, 'すべてを割り切る素数'], [32, '多項式と整数'], [33, '整数係数の方程式'],
+          [34, '存在証明'], [35, '存在する・しない'], [36, '互いに素の証明'], [37, 'n進法']
+        ]
+      },
+      {
+        chapter: 7, title: '指数・対数・三角関数', page: 381, col: 'right',
+        items: [
+          [1, '指数対数方程式・不等式'], [2, '指数関数の最大最小，指数方程式'], [3, '対数関数の最大最小'],
+          [4, '指数方程式の解の配置'], [5, '対数方程式の解の個数'], [6, '対数不等式の表す領域'],
+          [7, '桁数，最高位'], [8, '常用対数'], [9, '三角関数の方程式・不等式'], [10, 'sin, cosの2次同次式'],
+          [11, 'sin, cosの対称式'], [12, 'sin, cosの対称式'], [13, '置き換えを必要とする最大最小'],
+          [14, '置き換えを必要とする最大最小'], [15, '置き換えをしたときの解の個数'], [16, '置き換えをしたときの解の個数'],
+          [17, '特殊な置き換えによる最大最小'], [18, '方程式の解の存在'], [19, 'sin, cosの恒等式'], [20, '和積の公式'],
+          [21, '図形量の最大最小'], [22, '図形量の最大最小'], [23, '図形量の最大最小'], [24, '図形量の最大最小'],
+          [25, 'なす角の最大最小'], [26, 'cos(2/7)πを解にもつ方程式']
+        ]
+      },
+      {
+        chapter: 8, title: 'さらなる理解のために', page: 427, col: 'right',
+        items: [
+          ['補1', '存在条件（第1〜3章関連）'],
+          ['補2', '合同式（第6章関連）']
+        ]
+      }
+    ];
+
+    const ALL_PROBLEMS = [];
+    const PROBLEM_MAP = new Map();
+    CHAPTERS_DATA.forEach(ch => {
+      ch.items.forEach(([num, theme], idx) => {
+        const id = `${ch.chapter}-${num}`;
+        const obj = {
+          id,
+          chapter: ch.chapter,
+          chapterTitle: ch.title,
+          label: String(num),
+          theme,
+          globalIndex: ALL_PROBLEMS.length
+        };
+        ALL_PROBLEMS.push(obj);
+        PROBLEM_MAP.set(id, obj);
+      });
+    });
+
+    // =========================================================================
+    // 2. STATE & PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEY = 'math_progress_monitor_v2';
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    let state = {
+      records: {}, // { id: { logs: ["YYYY-MM-DD", ...], review: boolean, memo: string } }
+      settings: {
+        theme: 'light', // 'light' | 'dark'
+        baseColor: '#10b981',
+        showChapterRate: true,
+        analyticsRange: '14'
+      }
+    };
+
+    // Runtime UI state
+    let selectedIds = new Set();
+    let lastClickedId = null;
+    let multiSelectMode = false;
+    let currentFilter = 'all';
+    let activeTab = 'matrix';
+    let undoStack = []; // max 30 snapshots of state.records
+    let confirmCallback = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            state.records = parsed.records || {};
+            state.settings = { ...state.settings, ...(parsed.settings || {}) };
+          }
+        }
+      } catch (e) {
+        console.error('Load failed:', e);
+      }
+    }
+
+    function saveState(toastMsg = null) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        document.getElementById('save-status').textContent = `自動保存 ${new Date().toTimeString().slice(0, 5)}`;
+        if (toastMsg) showToast(toastMsg);
+      } catch (e) {
+        console.error('Save failed:', e);
+      }
+    }
+
+    function getRecord(id) {
+      if (!state.records[id]) {
+        state.records[id] = { logs: [], review: false, memo: '' };
+      }
+      return state.records[id];
+    }
+
+    function pushUndo() {
+      undoStack.push(JSON.stringify(state.records));
+      if (undoStack.length > 30) undoStack.shift();
+      updateUndoButton();
+    }
+
+    function performUndo() {
+      if (undoStack.length === 0) return;
+      state.records = JSON.parse(undoStack.pop());
+      updateUndoButton();
+      saveState('直前の操作を元に戻しました');
+      renderAll();
+    }
+
+    function updateUndoButton() {
+      document.getElementById('btn-undo').disabled = undoStack.length === 0;
+    }
+
+    // =========================================================================
+    // 3. DYNAMIC THEME & BASE COLOR SYSTEM (HEX -> HSL)
+    // =========================================================================
+    function hexToHsl(hex) {
+      let r = parseInt(hex.slice(1, 3), 16) / 255;
+      let g = parseInt(hex.slice(3, 5), 16) / 255;
+      let b = parseInt(hex.slice(5, 7), 16) / 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      let h = 0, s = 0, l = (max + min) / 2;
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+          case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+          case g: h = (b - r) / d + 2; break;
+          case b: h = (r - g) / d + 4; break;
+        }
+        h /= 6;
+      }
+      return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+    }
+
+    function applyThemeAndColor(shouldSave = false) {
+      const theme = state.settings.theme;
+      const hex = state.settings.baseColor;
+      const { h, s } = hexToHsl(hex);
+      const sat = Math.max(55, Math.min(92, s));
+      const root = document.documentElement;
+
+      root.setAttribute('data-theme', theme);
+      root.style.setProperty('--accent-hex', hex);
+      root.style.setProperty('--accent-h', h);
+      root.style.setProperty('--accent-s', `${sat}%`);
+
+      if (theme === 'light') {
+        root.style.setProperty('--hm-0-bg', '#ffffff');
+        root.style.setProperty('--hm-0-fg', '#334155');
+        root.style.setProperty('--hm-1-bg', `hsl(${h}, ${Math.min(85, sat)}%, 86%)`);
+        root.style.setProperty('--hm-1-fg', `hsl(${h}, 75%, 18%)`);
+        root.style.setProperty('--hm-2-bg', `hsl(${h}, ${Math.min(80, sat)}%, 66%)`);
+        root.style.setProperty('--hm-2-fg', `hsl(${h}, 80%, 12%)`);
+        root.style.setProperty('--hm-3-bg', `hsl(${h}, ${Math.min(82, sat)}%, 44%)`);
+        root.style.setProperty('--hm-3-fg', '#ffffff');
+        root.style.setProperty('--hm-4-bg', `hsl(${h}, ${Math.min(86, sat)}%, 27%)`);
+        root.style.setProperty('--hm-4-fg', '#ffffff');
+        root.style.setProperty('--hm-glow', 'none');
+
+        document.getElementById('icon-moon').classList.remove('hidden');
+        document.getElementById('icon-sun').classList.add('hidden');
+        document.getElementById('theme-label').textContent = 'DARK';
+      } else {
+        root.style.setProperty('--hm-0-bg', '#0f1623');
+        root.style.setProperty('--hm-0-fg', '#64748b');
+        root.style.setProperty('--hm-1-bg', `hsla(${h}, ${sat}%, 42%, 0.22)`);
+        root.style.setProperty('--hm-1-fg', `hsl(${h}, 85%, 82%)`);
+        root.style.setProperty('--hm-2-bg', `hsla(${h}, ${sat}%, 46%, 0.44)`);
+        root.style.setProperty('--hm-2-fg', '#f8fafc');
+        root.style.setProperty('--hm-3-bg', `hsla(${h}, ${sat}%, 48%, 0.72)`);
+        root.style.setProperty('--hm-3-fg', '#ffffff');
+        root.style.setProperty('--hm-4-bg', `hsl(${h}, ${Math.min(95, sat)}%, 52%)`);
+        root.style.setProperty('--hm-4-fg', '#040914');
+        root.style.setProperty('--hm-glow', `inset 0 0 8px hsla(${h}, 100%, 75%, 0.45)`);
+
+        document.getElementById('icon-moon').classList.add('hidden');
+        document.getElementById('icon-sun').classList.remove('hidden');
+        document.getElementById('theme-label').textContent = 'LIGHT';
+      }
+
+      document.getElementById('header-color-picker').value = hex;
+      document.getElementById('modal-color-picker').value = hex;
+
+      if (shouldSave) saveState();
+      if (activeTab === 'analytics') renderAnalytics();
+    }
+
+    // =========================================================================
+    // 4. STATS CALCULATION
+    // =========================================================================
+    function computeStats() {
+      const today = getTodayStr();
+      let totalSolves = 0;
+      let completedCount = 0;
+      let reviewCount = 0;
+      let todaySolves = 0;
+      let todayNewComp = 0;
+      const dailyMap = new Map(); // date -> { solves, newComp, items: [{id, idx}] }
+
+      ALL_PROBLEMS.forEach(p => {
+        const rec = state.records[p.id];
+        const logs = rec?.logs ? [...rec.logs].sort() : [];
+        const c = logs.length;
+        totalSolves += c;
+        if (c >= 1) {
+          completedCount++;
+          const firstDate = logs[0];
+          if (!dailyMap.has(firstDate)) dailyMap.set(firstDate, { solves: 0, newComp: 0, items: [] });
+          dailyMap.get(firstDate).newComp++;
+          if (firstDate === today) todayNewComp++;
+        }
+        if (rec?.review) reviewCount++;
+
+        logs.forEach((d, idx) => {
+          if (!dailyMap.has(d)) dailyMap.set(d, { solves: 0, newComp: 0, items: [] });
+          dailyMap.get(d).solves++;
+          dailyMap.get(d).items.push({ id: p.id, idx });
+          if (d === today) todaySolves++;
+        });
+      });
+
+      const activeDates = Array.from(dailyMap.keys()).filter(d => dailyMap.get(d).solves > 0).sort();
+      let currentStreak = 0, bestStreak = 0;
+      if (activeDates.length > 0) {
+        let tmp = 1; bestStreak = 1;
+        for (let i = 1; i < activeDates.length; i++) {
+          const diff = Math.round((new Date(activeDates[i] + 'T00:00:00') - new Date(activeDates[i - 1] + 'T00:00:00')) / 86400000);
+          if (diff === 1) { tmp++; if (tmp > bestStreak) bestStreak = tmp; }
+          else if (diff > 1) tmp = 1;
+        }
+        const activeSet = new Set(activeDates);
+        const yest = new Date(today + 'T00:00:00');
+        yest.setDate(yest.getDate() - 1);
+        const yestStr = yest.toISOString().slice(0, 10);
+        let cur = activeSet.has(today) ? new Date(today + 'T00:00:00') : (activeSet.has(yestStr) ? yest : null);
+        if (cur) {
+          while (true) {
+            const k = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+            if (activeSet.has(k)) { currentStreak++; cur.setDate(cur.getDate() - 1); }
+            else break;
+          }
+        }
+      }
+
+      return {
+        totalSolves,
+        completedCount,
+        totalProblems: ALL_PROBLEMS.length,
+        pct: (completedCount / ALL_PROBLEMS.length) * 100,
+        reviewCount,
+        todaySolves,
+        todayNewComp,
+        currentStreak,
+        bestStreak,
+        dailyMap,
+        activeDates
+      };
+    }
+
+    // =========================================================================
+    // 5. RENDER HEADER SUMMARY & MATRIX
+    // =========================================================================
+    function renderSummaryHeader() {
+      const s = computeStats();
+      document.getElementById('hdr-total-solves').textContent = s.totalSolves;
+      document.getElementById('hdr-completed').textContent = s.completedCount;
+      document.getElementById('hdr-review').textContent = s.reviewCount;
+      document.getElementById('legend-review-count').textContent = s.reviewCount;
+
+      document.getElementById('overall-bar').style.width = `${s.pct}%`;
+      document.getElementById('overall-pct').textContent = `${s.pct.toFixed(1)}%`;
+
+      // Chapter mini progress strip
+      const strip = document.getElementById('chapter-mini-strip');
+      strip.innerHTML = CHAPTERS_DATA.map(ch => {
+        let done = 0;
+        ch.items.forEach(([num]) => {
+          if ((state.records[`${ch.chapter}-${num}`]?.logs?.length || 0) >= 1) done++;
+        });
+        const pct = Math.round((done / ch.items.length) * 100);
+        return `
+          <div class="flex items-center gap-1.5">
+            <span style="color: var(--text-muted);">§${ch.chapter}</span>
+            <div class="w-10 h-1.5 rounded-full overflow-hidden" style="background: var(--border-grid);">
+              <div class="h-full accent-bg" style="width: ${pct}%"></div>
+            </div>
+            <span class="w-7 text-right">${pct}%</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function matchesFilter(id) {
+      if (currentFilter === 'all') return true;
+      const rec = state.records[id];
+      const c = rec?.logs?.length || 0;
+      if (currentFilter === 'untouched') return c === 0;
+      if (currentFilter === 'done') return c >= 1;
+      if (currentFilter === 'review') return Boolean(rec?.review);
+      if (currentFilter === 'memo') return Boolean(rec?.memo && rec.memo.trim());
+      return true;
+    }
+
+    function renderChapterCard(ch) {
+      let done = 0;
+      ch.items.forEach(([num]) => {
+        if ((state.records[`${ch.chapter}-${num}`]?.logs?.length || 0) >= 1) done++;
+      });
+      const pct = Math.round((done / ch.items.length) * 100);
+      const showRate = state.settings.showChapterRate;
+
+      // Pad to multiple of 10 for clean spreadsheet look
+      const remainder = ch.items.length % 10;
+      const fillerCount = remainder === 0 ? 0 : 10 - remainder;
+
+      let cellsHtml = ch.items.map(([num]) => {
+        const id = `${ch.chapter}-${num}`;
+        const rec = state.records[id];
+        const count = rec?.logs?.length || 0;
+        const hmClass = `hm-${Math.min(4, count)}`;
+        const reviewClass = rec?.review ? 'flag-review' : '';
+        const memoClass = (rec?.memo && rec.memo.trim()) ? 'flag-memo' : '';
+        const selClass = selectedIds.has(id) ? 'selected' : '';
+        const dimClass = matchesFilter(id) ? '' : 'filtered-out';
+
+        return `<div class="sheet-cell ${hmClass} ${reviewClass} ${memoClass} ${selClass} ${dimClass}" data-id="${id}">${num}</div>`;
+      }).join('');
+
+      for (let i = 0; i < fillerCount; i++) {
+        cellsHtml += `<div class="sheet-cell filler"></div>`;
+      }
+
+      return `
+        <div class="surface-card rounded-lg overflow-hidden shadow-xs">
+          <div class="chapter-bar px-2.5 py-1.5 flex items-center justify-between gap-2 select-none" data-chapter="${ch.chapter}" title="クリックでこの章を全選択／解除">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="font-mono-num text-xs font-bold opacity-90">§${ch.chapter}</span>
+              <span class="text-xs font-bold truncate">${ch.title}</span>
+              <span class="text-[10px] font-mono-num opacity-65 shrink-0">p.${ch.page} (${ch.items.length}題)</span>
+            </div>
+            ${showRate ? `
+              <div class="flex items-center gap-2 shrink-0">
+                <div class="w-12 h-1.5 rounded-full bg-white/20 overflow-hidden hidden sm:block">
+                  <div class="h-full accent-bg" style="width: ${pct}%"></div>
+                </div>
+                <span class="font-mono-num text-[11px] font-bold px-1.5 py-0.5 rounded bg-black/25">${pct}%</span>
+              </div>
+            ` : ''}
+          </div>
+          <div class="sheet-grid">
+            ${cellsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMatrix() {
+      const leftCol = document.getElementById('matrix-col-left');
+      const rightCol = document.getElementById('matrix-col-right');
+      leftCol.innerHTML = CHAPTERS_DATA.filter(c => c.col === 'left').map(renderChapterCard).join('');
+      rightCol.innerHTML = CHAPTERS_DATA.filter(c => c.col === 'right').map(renderChapterCard).join('');
+      updateBottomDock();
+    }
+
+    function syncSelectionUI() {
+      document.querySelectorAll('.sheet-cell[data-id]').forEach(el => {
+        if (selectedIds.has(el.dataset.id)) el.classList.add('selected');
+        else el.classList.remove('selected');
+      });
+      updateBottomDock();
+    }
+
+    function updateBottomDock() {
+      const count = selectedIds.size;
+      const badge = document.getElementById('dock-badge');
+      const title = document.getElementById('dock-title');
+      const sub = document.getElementById('dock-sub');
+
+      const hasSel = count > 0;
+      document.getElementById('btn-add').disabled = !hasSel;
+      document.getElementById('btn-sub').disabled = !hasSel;
+      document.getElementById('btn-review').disabled = !hasSel;
+      document.getElementById('btn-memo').disabled = count !== 1;
+      document.getElementById('btn-clear').disabled = !hasSel;
+
+      if (count === 0) {
+        badge.textContent = '--';
+        title.textContent = 'セルを選択してください';
+        sub.textContent = '問題番号をクリック・ドラッグ、または章バーで一括選択';
+      } else if (count === 1) {
+        const id = Array.from(selectedIds)[0];
+        const p = PROBLEM_MAP.get(id);
+        const rec = state.records[id];
+        const logs = rec?.logs || [];
+        const last = logs.length ? logs[logs.length - 1] : '未実施';
+        badge.textContent = p.label;
+        title.textContent = `第${p.chapter}章 #${p.label} ${p.theme}`;
+        sub.textContent = `現在 ${logs.length}回 ｜ 最終 ${last}${rec?.review ? ' ｜ ★要復習' : ''}${rec?.memo ? ' ｜ メモあり' : ''}`;
+      } else {
+        badge.textContent = `${count}`;
+        title.textContent = `${count}問を選択中`;
+        sub.textContent = '下のボタンまたは Enter(+1) / -(-1) で一括更新できます';
+      }
+    }
+
+    function renderAll() {
+      renderSummaryHeader();
+      renderMatrix();
+      if (activeTab === 'analytics') renderAnalytics();
+    }
+
+    // =========================================================================
+    // 6. EXCEL-LIKE SELECTION (Drag Marquee, Shift, Ctrl, Multi-select)
+    // =========================================================================
+    let isDragging = false;
+    let dragStartX = 0, dragStartY = 0;
+    let dragMoved = false;
+    let dragBaseSel = new Set();
+    const marqueeBox = document.getElementById('marquee-box');
+    const matrixView = document.getElementById('view-matrix');
+
+    matrixView.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      if (e.target.closest('.chapter-bar')) return;
+      isDragging = true;
+      dragMoved = false;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      dragBaseSel = (e.ctrlKey || e.metaKey || multiSelectMode) ? new Set(selectedIds) : new Set();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      if (!dragMoved && (Math.abs(e.clientX - dragStartX) > 6 || Math.abs(e.clientY - dragStartY) > 6)) {
+        dragMoved = true;
+        marqueeBox.style.display = 'block';
+        document.getElementById('cell-tooltip').classList.add('hidden');
+      }
+      if (dragMoved) {
+        const left = Math.min(dragStartX, e.clientX);
+        const top = Math.min(dragStartY, e.clientY);
+        const width = Math.abs(e.clientX - dragStartX);
+        const height = Math.abs(e.clientY - dragStartY);
+        marqueeBox.style.left = `${left}px`;
+        marqueeBox.style.top = `${top}px`;
+        marqueeBox.style.width = `${width}px`;
+        marqueeBox.style.height = `${height}px`;
+
+        const rect = { left, right: left + width, top, bottom: top + height };
+        selectedIds = new Set(dragBaseSel);
+        document.querySelectorAll('.sheet-cell[data-id]').forEach(cell => {
+          const r = cell.getBoundingClientRect();
+          if (!(r.right < rect.left || r.left > rect.right || r.bottom < rect.top || r.top > rect.bottom)) {
+            selectedIds.add(cell.dataset.id);
+          }
+        });
+        syncSelectionUI();
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (isDragging) {
+        isDragging = false;
+        marqueeBox.style.display = 'none';
+        setTimeout(() => { dragMoved = false; }, 20);
+      }
+    });
+
+    matrixView.addEventListener('click', (e) => {
+      if (dragMoved) return;
+
+      // Chapter Header Select All
+      const chBar = e.target.closest('.chapter-bar');
+      if (chBar) {
+        const chNum = Number(chBar.dataset.chapter);
+        const ch = CHAPTERS_DATA.find(c => c.chapter === chNum);
+        if (!ch) return;
+        const ids = ch.items.map(([num]) => `${chNum}-${num}`);
+        const allSelected = ids.every(id => selectedIds.has(id));
+        if (!e.ctrlKey && !e.metaKey && !multiSelectMode) selectedIds.clear();
+        if (allSelected) ids.forEach(id => selectedIds.delete(id));
+        else ids.forEach(id => selectedIds.add(id));
+        syncSelectionUI();
+        return;
+      }
+
+      // Cell Click
+      const cell = e.target.closest('.sheet-cell[data-id]');
+      if (!cell) return;
+      const id = cell.dataset.id;
+
+      if (e.shiftKey && lastClickedId) {
+        const p1 = PROBLEM_MAP.get(lastClickedId);
+        const p2 = PROBLEM_MAP.get(id);
+        if (p1 && p2) {
+          const [start, end] = p1.globalIndex < p2.globalIndex ? [p1.globalIndex, p2.globalIndex] : [p2.globalIndex, p1.globalIndex];
+          if (!e.ctrlKey && !e.metaKey && !multiSelectMode) selectedIds.clear();
+          for (let i = start; i <= end; i++) selectedIds.add(ALL_PROBLEMS[i].id);
+        }
+      } else if (e.ctrlKey || e.metaKey || multiSelectMode) {
+        if (selectedIds.has(id)) selectedIds.delete(id);
+        else selectedIds.add(id);
+        lastClickedId = id;
+      } else {
+        selectedIds.clear();
+        selectedIds.add(id);
+        lastClickedId = id;
+      }
+      syncSelectionUI();
+    });
+
+    // Hover Tooltip
+    const tooltip = document.getElementById('cell-tooltip');
+    matrixView.addEventListener('mouseover', (e) => {
+      if (isDragging) return;
+      const cell = e.target.closest('.sheet-cell[data-id]');
+      if (!cell) return;
+      const p = PROBLEM_MAP.get(cell.dataset.id);
+      const rec = state.records[p.id];
+      const logs = rec?.logs || [];
+
+      document.getElementById('tt-code').textContent = `第${p.chapter}章 #${p.label}`;
+      document.getElementById('tt-count').textContent = `${logs.length}回`;
+      document.getElementById('tt-theme').textContent = p.theme;
+      document.getElementById('tt-last').textContent = `最終: ${logs.length ? logs[logs.length - 1] : '未実施'}`;
+
+      const revEl = document.getElementById('tt-review');
+      if (rec?.review) revEl.classList.remove('hidden');
+      else revEl.classList.add('hidden');
+
+      const memoEl = document.getElementById('tt-memo');
+      if (rec?.memo && rec.memo.trim()) {
+        memoEl.textContent = rec.memo;
+        memoEl.classList.remove('hidden');
+      } else {
+        memoEl.classList.add('hidden');
+      }
+      tooltip.classList.remove('hidden');
+    });
+
+    matrixView.addEventListener('mousemove', (e) => {
+      if (tooltip.classList.contains('hidden')) return;
+      let x = e.clientX + 14, y = e.clientY + 14;
+      const r = tooltip.getBoundingClientRect();
+      if (x + r.width > window.innerWidth - 10) x = e.clientX - r.width - 14;
+      if (y + r.height > window.innerHeight - 10) y = e.clientY - r.height - 14;
+      tooltip.style.left = `${x}px`;
+      tooltip.style.top = `${y}px`;
+    });
+
+    matrixView.addEventListener('mouseout', (e) => {
+      if (!e.relatedTarget || !e.relatedTarget.closest('.sheet-cell[data-id]')) {
+        tooltip.classList.add('hidden');
+      }
+    });
+
+    // =========================================================================
+    // 7. RECORD MUTATIONS
+    // =========================================================================
+    function addSolve() {
+      if (selectedIds.size === 0) return;
+      pushUndo();
+      const dateStr = document.getElementById('dock-date').value || getTodayStr();
+      selectedIds.forEach(id => {
+        const rec = getRecord(id);
+        rec.logs.push(dateStr);
+        rec.logs.sort();
+      });
+      saveState(`${selectedIds.size}問に +1 記録 (${dateStr})`);
+      renderAll();
+    }
+
+    function subSolve() {
+      if (selectedIds.size === 0) return;
+      let changed = false;
+      const snap = JSON.stringify(state.records);
+      selectedIds.forEach(id => {
+        const rec = state.records[id];
+        if (rec && rec.logs.length > 0) {
+          rec.logs.pop();
+          changed = true;
+        }
+      });
+      if (changed) {
+        undoStack.push(snap);
+        if (undoStack.length > 30) undoStack.shift();
+        updateUndoButton();
+        saveState(`最新記録を -1 取消しました`);
+        renderAll();
+      }
+    }
+
+    function toggleReview() {
+      if (selectedIds.size === 0) return;
+      pushUndo();
+      const allReviewed = Array.from(selectedIds).every(id => state.records[id]?.review);
+      selectedIds.forEach(id => {
+        const rec = getRecord(id);
+        rec.review = !allReviewed;
+      });
+      saveState(!allReviewed ? `${selectedIds.size}問を要復習に設定` : `${selectedIds.size}問の要復習を解除`);
+      renderAll();
+    }
+
+    // =========================================================================
+    // 8. ANALYTICS VIEW (Zero-Dependency Responsive SVG)
+    // =========================================================================
+    function buildDateRange(range, activeDates) {
+      const today = new Date(getTodayStr() + 'T00:00:00');
+      let start;
+      if (range === 'all') {
+        start = activeDates.length ? new Date(activeDates[0] + 'T00:00:00') : new Date(today);
+        const minStart = new Date(today); minStart.setDate(minStart.getDate() - 6);
+        if (start > minStart) start = minStart;
+      } else {
+        start = new Date(today);
+        start.setDate(start.getDate() - (Number(range) - 1));
+      }
+      const arr = [];
+      const cur = new Date(start);
+      while (cur <= today) {
+        arr.push(`${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`);
+        cur.setDate(cur.getDate() + 1);
+      }
+      return arr;
+    }
+
+    function renderAnalytics() {
+      const s = computeStats();
+      document.getElementById('an-total-solves').textContent = s.totalSolves;
+      document.getElementById('an-avg-rounds').textContent = `平均 ${(s.totalSolves / s.totalProblems).toFixed(2)}周`;
+      document.getElementById('an-completed').textContent = s.completedCount;
+      document.getElementById('an-pct').textContent = `${s.pct.toFixed(1)}%`;
+      document.getElementById('an-today-solves').textContent = s.todaySolves;
+      document.getElementById('an-today-new').textContent = `+${s.todayNewComp} 新規完了`;
+      document.getElementById('an-streak').textContent = s.currentStreak;
+      document.getElementById('an-best-streak').textContent = `最長 ${s.bestStreak}日`;
+
+      // Highlight active range button
+      document.querySelectorAll('.range-btn').forEach(btn => {
+        if (btn.dataset.range === state.settings.analyticsRange) {
+          btn.classList.add('accent-bg', 'text-white', 'font-bold');
+        } else {
+          btn.classList.remove('accent-bg', 'text-white', 'font-bold');
+        }
+      });
+
+      const isDark = state.settings.theme === 'dark';
+      const gridColor = isDark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)';
+      const textColor = isDark ? '#94a3b8' : '#64748b';
+      const lineColor = isDark ? '#f8fafc' : '#0f172a';
+      const accent = state.settings.baseColor;
+
+      const dates = buildDateRange(state.settings.analyticsRange, s.activeDates);
+
+      // 1) Daily Chart
+      const dailyWrap = document.getElementById('chart-daily');
+      const dData = dates.map(d => ({
+        date: d, label: d.slice(5),
+        solves: s.dailyMap.get(d)?.solves || 0,
+        newComp: s.dailyMap.get(d)?.newComp || 0
+      }));
+      const W = 800, H = 220, pL = 36, pR = 16, pT = 16, pB = 28;
+      const pW = W - pL - pR, pH = H - pT - pB;
+      const maxV = Math.max(4, ...dData.map(d => Math.max(d.solves, d.newComp)));
+      const step = Math.ceil(maxV / 4), yMax = step * 4;
+      const slot = pW / dData.length;
+      const barW = Math.max(4, Math.min(26, slot * 0.56));
+
+      let grid = '', bars = '', pts = [], dots = '', xLbls = '';
+      for (let i = 0; i <= 4; i++) {
+        const val = step * i, y = pT + pH - (val / yMax) * pH;
+        grid += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="${gridColor}" stroke-dasharray="3,3" />
+                 <text x="${pL - 6}" y="${y + 3}" text-anchor="end" fill="${textColor}" font-size="10" font-family="JetBrains Mono">${val}</text>`;
+      }
+      const lblStep = Math.max(1, Math.ceil(dData.length / 10));
+      dData.forEach((d, i) => {
+        const cx = pL + slot * i + slot / 2;
+        const bh = (d.solves / yMax) * pH;
+        const by = pT + pH - bh;
+        const ly = pT + pH - (d.newComp / yMax) * pH;
+        pts.push(`${cx},${ly}`);
+        bars += `<rect x="${cx - barW / 2}" y="${by}" width="${barW}" height="${Math.max(0, bh)}" rx="2.5" fill="${accent}" fill-opacity="0.78" class="cursor-pointer c-daily" data-date="${d.date}" data-s="${d.solves}" data-n="${d.newComp}" />`;
+        dots += `<circle cx="${cx}" cy="${ly}" r="3" fill="${lineColor}" stroke="${accent}" stroke-width="1.5" class="cursor-pointer c-daily" data-date="${d.date}" data-s="${d.solves}" data-n="${d.newComp}" />`;
+        if (i % lblStep === 0 || i === dData.length - 1) {
+          xLbls += `<text x="${cx}" y="${H - 8}" text-anchor="middle" fill="${textColor}" font-size="10" font-family="JetBrains Mono">${d.label}</text>`;
+        }
+      });
+
+      dailyWrap.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full h-full overflow-visible">
+          ${grid}${bars}
+          <polyline points="${pts.join(' ')}" fill="none" stroke="${lineColor}" stroke-width="2" />
+          ${dots}${xLbls}
+        </svg>`;
+      bindChartTip(dailyWrap, '.c-daily', el => `<div>${el.dataset.date}</div><div class="accent-text">演習数: ${el.dataset.s}回</div><div>新規完了: ${el.dataset.n}問</div>`);
+
+      // 2) Cumulative Chart
+      const cumWrap = document.getElementById('chart-cumulative');
+      let runComp = 0, runSolves = 0;
+      s.activeDates.forEach(d => {
+        if (d < dates[0]) {
+          runComp += s.dailyMap.get(d)?.newComp || 0;
+          runSolves += s.dailyMap.get(d)?.solves || 0;
+        }
+      });
+      const cData = dates.map(d => {
+        runComp += s.dailyMap.get(d)?.newComp || 0;
+        runSolves += s.dailyMap.get(d)?.solves || 0;
+        return { date: d, label: d.slice(5), comp: runComp, solves: runSolves };
+      });
+      const CW = 520, CH = 210, cpL = 38, cpR = 14, cpT = 16, cpB = 26;
+      const cpW = CW - cpL - cpR, cpH = CH - cpT - cpB;
+      let cGrid = '', cLbls = '', cHits = '';
+      [0, 50, 100, 150, 209].forEach(v => {
+        const y = cpT + cpH - (v / 209) * cpH;
+        cGrid += `<line x1="${cpL}" y1="${y}" x2="${CW - cpR}" y2="${y}" stroke="${v === 209 ? accent : gridColor}" stroke-dasharray="${v === 209 ? '4,3' : '3,3'}" stroke-opacity="${v === 209 ? 0.6 : 1}" />
+                  <text x="${cpL - 6}" y="${y + 3}" text-anchor="end" fill="${textColor}" font-size="10" font-family="JetBrains Mono">${v}</text>`;
+      });
+      const cStepX = cData.length > 1 ? cpW / (cData.length - 1) : cpW;
+      const cPts = cData.map((d, i) => ({ x: cpL + cStepX * i, y: cpT + cpH - (d.comp / 209) * cpH, ...d }));
+      const pathD = cPts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+      const areaD = `${pathD} L ${cPts[cPts.length - 1].x} ${cpT + cpH} L ${cPts[0].x} ${cpT + cpH} Z`;
+      const cLblStep = Math.max(1, Math.ceil(cData.length / 6));
+      cPts.forEach((p, i) => {
+        if (i % cLblStep === 0 || i === cPts.length - 1) {
+          cLbls += `<text x="${p.x}" y="${CH - 6}" text-anchor="middle" fill="${textColor}" font-size="10" font-family="JetBrains Mono">${p.label}</text>`;
+        }
+        cHits += `<circle cx="${p.x}" cy="${p.y}" r="4.5" fill="${accent}" fill-opacity="0.01" class="cursor-pointer c-cum hover:fill-opacity-100" data-date="${p.date}" data-c="${p.comp}" data-s="${p.solves}" />`;
+      });
+
+      cumWrap.innerHTML = `
+        <svg viewBox="0 0 ${CW} ${CH}" class="w-full h-full overflow-visible">
+          <defs>
+            <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${accent}" stop-opacity="0.4" />
+              <stop offset="100%" stop-color="${accent}" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          ${cGrid}
+          <path d="${areaD}" fill="url(#areaGrad)" />
+          <path d="${pathD}" fill="none" stroke="${accent}" stroke-width="2.5" />
+          ${cHits}${cLbls}
+        </svg>`;
+      bindChartTip(cumWrap, '.c-cum', el => `<div>${el.dataset.date}</div><div class="accent-text">累計完了: ${el.dataset.c} / 209問</div><div>累計演習: ${el.dataset.s}回</div>`);
+
+      // 3) Chapter Breakdown
+      document.getElementById('analytics-chapters').innerHTML = CHAPTERS_DATA.map(ch => {
+        let done = 0, solves = 0, rev = 0;
+        ch.items.forEach(([num]) => {
+          const rec = state.records[`${ch.chapter}-${num}`];
+          const c = rec?.logs?.length || 0;
+          if (c >= 1) done++;
+          solves += c;
+          if (rec?.review) rev++;
+        });
+        const pct = Math.round((done / ch.items.length) * 100);
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold truncate">§${ch.chapter} ${ch.title}</span>
+              <span class="font-mono-num text-[11px] shrink-0" style="color: var(--text-secondary);">
+                ${done}/${ch.items.length} (${pct}%) ・平均${(solves / ch.items.length).toFixed(1)}周${rev ? ` ・<span class="text-orange-500">復習${rev}</span>` : ''}
+              </span>
+            </div>
+            <div class="h-1.5 rounded-full overflow-hidden" style="background: var(--border-grid);">
+              <div class="h-full accent-bg" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 4) Recent Logs History
+      const logsWrap = document.getElementById('recent-logs-list');
+      const revDates = [...s.activeDates].reverse().slice(0, 14);
+      if (revDates.length === 0) {
+        logsWrap.innerHTML = `<div class="text-xs text-center py-6" style="color: var(--text-muted);">まだ学習履歴がありません。マトリクスからセルを選択して記録を追加してください。</div>`;
+      } else {
+        logsWrap.innerHTML = revDates.map(d => {
+          const items = s.dailyMap.get(d).items;
+          return `
+            <div class="p-2.5 rounded-lg surface-sub space-y-1.5">
+              <div class="flex items-center justify-between text-xs font-mono-num">
+                <span class="font-bold">${d}</span>
+                <span class="accent-text font-bold">${items.length}回</span>
+              </div>
+              <div class="flex flex-wrap gap-1">
+                ${items.map(it => {
+                  const p = PROBLEM_MAP.get(it.id);
+                  return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-mono-num surface-card">
+                    <span>§${p.chapter}-${p.label}</span>
+                    <button class="btn-del-log text-rose-500 hover:opacity-70 font-bold" data-id="${it.id}" data-date="${d}" title="この記録を削除">×</button>
+                  </span>`;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function bindChartTip(container, selector, htmlFn) {
+      const tip = document.getElementById('chart-tooltip');
+      container.querySelectorAll(selector).forEach(el => {
+        el.addEventListener('mouseenter', () => { tip.innerHTML = htmlFn(el); tip.classList.remove('hidden'); });
+        el.addEventListener('mousemove', (e) => {
+          let x = e.clientX + 12, y = e.clientY - 10;
+          const r = tip.getBoundingClientRect();
+          if (x + r.width > window.innerWidth - 10) x = e.clientX - r.width - 12;
+          tip.style.left = `${x}px`; tip.style.top = `${y}px`;
+        });
+        el.addEventListener('mouseleave', () => tip.classList.add('hidden'));
+      });
+    }
+
+    // =========================================================================
+    // 9. TOAST & CUSTOM CONFIRM MODAL
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', '-translate-y-2');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('opacity-0', '-translate-y-2'), 1800);
+    }
+
+    function openConfirm(title, msg, onOk) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      confirmCallback = onOk;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 10. EVENT LISTENERS & BOOT
+    // =========================================================================
+    function initEvents() {
+      // Tabs
+      document.getElementById('tab-matrix').addEventListener('click', () => {
+        activeTab = 'matrix';
+        document.getElementById('tab-matrix').classList.add('accent-bg', 'text-white');
+        document.getElementById('tab-analytics').classList.remove('accent-bg', 'text-white');
+        document.getElementById('view-matrix').classList.remove('hidden');
+        document.getElementById('matrix-controls-bar').classList.remove('hidden');
+        document.getElementById('view-analytics').classList.add('hidden');
+        document.getElementById('bottom-dock').classList.remove('hidden');
+      });
+
+      document.getElementById('tab-analytics').addEventListener('click', () => {
+        activeTab = 'analytics';
+        document.getElementById('tab-analytics').classList.add('accent-bg', 'text-white');
+        document.getElementById('tab-matrix').classList.remove('accent-bg', 'text-white');
+        document.getElementById('view-analytics').classList.remove('hidden');
+        document.getElementById('view-matrix').classList.add('hidden');
+        document.getElementById('matrix-controls-bar').classList.add('hidden');
+        document.getElementById('bottom-dock').classList.add('hidden');
+        renderAnalytics();
+      });
+
+      // Theme Toggle
+      document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+        state.settings.theme = state.settings.theme === 'light' ? 'dark' : 'light';
+        applyThemeAndColor(true);
+      });
+
+      // Color Swatches & Pickers
+      document.querySelectorAll('.color-swatch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.settings.baseColor = btn.dataset.color;
+          applyThemeAndColor(true);
+        });
+      });
+      ['header-color-picker', 'modal-color-picker'].forEach(id => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          state.settings.baseColor = e.target.value;
+          applyThemeAndColor(true);
+        });
+      });
+
+      // Multi-select Toggle
+      document.getElementById('btn-multi-toggle').addEventListener('click', () => {
+        multiSelectMode = !multiSelectMode;
+        document.getElementById('lbl-multi').textContent = multiSelectMode ? 'ON' : 'OFF';
+        const dot = document.getElementById('dot-multi');
+        if (multiSelectMode) { dot.classList.remove('bg-slate-400'); dot.classList.add('accent-bg'); }
+        else { dot.classList.add('bg-slate-400'); dot.classList.remove('accent-bg'); }
+      });
+
+      // Chapter Rate Toggle
+      document.getElementById('btn-rate-toggle').addEventListener('click', () => {
+        state.settings.showChapterRate = !state.settings.showChapterRate;
+        document.getElementById('lbl-rate').textContent = state.settings.showChapterRate ? 'ON' : 'OFF';
+        saveState();
+        renderMatrix();
+      });
+
+      // Filter Select
+      document.getElementById('filter-select').addEventListener('change', (e) => {
+        currentFilter = e.target.value;
+        renderMatrix();
+      });
+
+      // Bottom Dock Actions
+      document.getElementById('btn-add').addEventListener('click', addSolve);
+      document.getElementById('btn-sub').addEventListener('click', subSolve);
+      document.getElementById('btn-review').addEventListener('click', toggleReview);
+      document.getElementById('btn-undo').addEventListener('click', performUndo);
+      document.getElementById('btn-clear').addEventListener('click', () => {
+        selectedIds.clear();
+        syncSelectionUI();
+      });
+
+      // Memo Modal
+      document.getElementById('btn-memo').addEventListener('click', () => {
+        if (selectedIds.size !== 1) return;
+        const id = Array.from(selectedIds)[0];
+        const p = PROBLEM_MAP.get(id);
+        const rec = getRecord(id);
+        document.getElementById('memo-modal-title').textContent = `メモ編集: 第${p.chapter}章 #${p.label} ${p.theme}`;
+        document.getElementById('memo-textarea').value = rec.memo || '';
+        document.getElementById('memo-modal').classList.remove('hidden');
+        document.getElementById('memo-textarea').focus();
+      });
+      document.getElementById('btn-memo-close').addEventListener('click', () => document.getElementById('memo-modal').classList.add('hidden'));
+      document.getElementById('btn-memo-save').addEventListener('click', () => {
+        if (selectedIds.size !== 1) return;
+        pushUndo();
+        const id = Array.from(selectedIds)[0];
+        getRecord(id).memo = document.getElementById('memo-textarea').value.trim();
+        document.getElementById('memo-modal').classList.add('hidden');
+        saveState('メモを保存しました');
+        renderAll();
+      });
+      document.getElementById('btn-memo-clear').addEventListener('click', () => {
+        document.getElementById('memo-textarea').value = '';
+      });
+
+      // Analytics Range Buttons & Log Delete
+      document.querySelectorAll('.range-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.settings.analyticsRange = btn.dataset.range;
+          saveState();
+          renderAnalytics();
+        });
+      });
+      document.getElementById('recent-logs-list').addEventListener('click', (e) => {
+        const del = e.target.closest('.btn-del-log');
+        if (!del) return;
+        const id = del.dataset.id, date = del.dataset.date;
+        const rec = state.records[id];
+        if (!rec) return;
+        const idx = rec.logs.lastIndexOf(date);
+        if (idx !== -1) {
+          pushUndo();
+          rec.logs.splice(idx, 1);
+          saveState('履歴を1件削除しました');
+          renderAll();
+        }
+      });
+
+      // Settings Modal
+      document.getElementById('btn-open-settings').addEventListener('click', () => document.getElementById('settings-modal').classList.remove('hidden'));
+      document.getElementById('btn-settings-close').addEventListener('click', () => document.getElementById('settings-modal').classList.add('hidden'));
+      document.getElementById('settings-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'settings-modal') document.getElementById('settings-modal').classList.add('hidden');
+      });
+
+      // Export / Import / Demo / Reset
+      document.getElementById('btn-export').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `math_progress_${getTodayStr()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('JSONをエクスポートしました');
+      });
+
+      document.getElementById('input-import').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (parsed && parsed.records) {
+              pushUndo();
+              state.records = parsed.records;
+              if (parsed.settings) state.settings = { ...state.settings, ...parsed.settings };
+              applyThemeAndColor(false);
+              saveState('データを復元しました');
+              renderAll();
+              document.getElementById('settings-modal').classList.add('hidden');
+            }
+          } catch { showToast('読み込みに失敗しました'); }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-demo-data').addEventListener('click', () => {
+        openConfirm('デモデータ投入', '現在のデータを上書きして、直近2週間分のサンプル学習データを投入しますか？', () => {
+          pushUndo();
+          state.records = {};
+          const today = new Date(getTodayStr() + 'T00:00:00');
+          ALL_PROBLEMS.forEach((p, idx) => {
+            if (idx % 3 === 0 || idx < 65) {
+              const count = (idx % 5) + (idx < 32 ? 1 : 0);
+              const logs = [];
+              for (let k = 0; k < Math.min(5, count); k++) {
+                const d = new Date(today);
+                d.setDate(d.getDate() - Math.floor(Math.random() * 14));
+                logs.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+              }
+              logs.sort();
+              state.records[p.id] = {
+                logs,
+                review: idx % 17 === 0,
+                memo: idx % 23 === 0 ? '場合分けの境界条件を再確認すること' : ''
+              };
+            }
+          });
+          document.getElementById('settings-modal').classList.add('hidden');
+          saveState('サンプルデータを投入しました');
+          renderAll();
+        });
+      });
+
+      document.getElementById('btn-reset-data').addEventListener('click', () => {
+        openConfirm('全データ初期化', 'すべての演習履歴・要復習・メモを完全に初期化しますか？', () => {
+          pushUndo();
+          state.records = {};
+          selectedIds.clear();
+          document.getElementById('settings-modal').classList.add('hidden');
+          saveState('全データを初期化しました');
+          renderAll();
+        });
+      });
+
+      // Confirm Modal Buttons
+      document.getElementById('btn-confirm-cancel').addEventListener('click', () => document.getElementById('confirm-modal').classList.add('hidden'));
+      document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+        document.getElementById('confirm-modal').classList.add('hidden');
+        if (confirmCallback) confirmCallback();
+      });
+
+      // Global Keyboard Shortcuts
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          performUndo();
+        } else if (e.key === 'Escape') {
+          selectedIds.clear();
+          syncSelectionUI();
+        } else if (selectedIds.size > 0) {
+          if (e.key === 'Enter' || e.key === '+') { e.preventDefault(); addSolve(); }
+          else if (e.key === '-') { e.preventDefault(); subSolve(); }
+        }
+      });
+    }
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      document.getElementById('dock-date').value = getTodayStr();
+      document.getElementById('lbl-rate').textContent = state.settings.showChapterRate ? 'ON' : 'OFF';
+      applyThemeAndColor(false);
+      initEvents();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
